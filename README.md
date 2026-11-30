@@ -107,6 +107,9 @@ same against its maximum. The voltage now is amber within 2 % of either limit an
 has a colour of its own. The colours come from the theme's success, warning and error colours, and the phases' from
 `--em-phase-1`, `--em-phase-2` and `--em-phase-3`, which a theme can set.
 
+The bars and their maximum ticks slide to a new value and fade to a new colour over `--em-slide`, 0.6 seconds, unless
+the viewer's system asks for reduced motion.
+
 ### History
 
 Up to 48 hours the charts and the maximums use the recorder's 5-minute statistics, so a short peak shows. Beyond that

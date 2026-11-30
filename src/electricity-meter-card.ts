@@ -423,7 +423,7 @@ export class ElectricityMeterCard extends LitElement {
             <div class="total">
                 <div class="hbar">
                     <div class="clip">
-                        ${total === null || total <= 0 ? nothing : html`<div class="fill ${level(total, max)}" style="width: max(${share(total, 0, max) * 100}%, var(--em-radius))"></div>`}
+                        <div class="fill ${total === null ? "" : level(total, max)}" style="width: ${this.fillSize(total, max)}"></div>
                     </div>
                     ${peak ? html`<div class="tick" style="left: ${share(top, 0, max) * 100}%"></div>` : nothing}
                 </div>
@@ -470,7 +470,10 @@ export class ElectricityMeterCard extends LitElement {
             </div>
             <div class="vbar">
                 <div class="clip">
-                    ${current === null || current <= 0 ? nothing : html`<div class="fill ${level(current, this.fuse)}" style="height: max(${share(current, 0, this.fuse) * 100}%, var(--em-radius))"></div>`}
+                    <div
+                        class="fill ${current === null ? "" : level(current, this.fuse)}"
+                        style="height: ${this.fillSize(current, this.fuse)}"
+                    ></div>
                 </div>
                 ${currents.length ? html`<div class="tick" style="bottom: ${share(top, 0, this.fuse) * 100}%"></div>` : nothing}
             </div>
@@ -562,7 +565,7 @@ export class ElectricityMeterCard extends LitElement {
         const loaded = current === null ? "" : level(current, this.fuse);
         return html`<div class="chip" style="--em-phase: var(--em-phase-${index + 1})">
             <div class="clip">
-                ${current === null || current <= 0 ? nothing : html`<div class="fill ${loaded}" style="width: max(${share(current, 0, this.fuse) * 100}%, var(--em-radius))"></div>`}
+                <div class="fill ${loaded}" style="width: ${this.fillSize(current, this.fuse)}"></div>
             </div>
             ${currents.length ? html`<div class="tick" style="left: ${share(top, 0, this.fuse) * 100}%"></div>` : nothing}
             <div class="chip-text">
@@ -655,6 +658,14 @@ export class ElectricityMeterCard extends LitElement {
         tip.style.top = `${box.top - cardBox.top - 6}px`;
     }
 
+    /**
+     * A fill's size on its bar: its share of the bar, never shorter than the rounding, or nothing at all with no reading or
+     * none drawn. The fill is always there, so a change from nothing slides like any other.
+     */
+    private fillSize(value: number | null, max: number): string {
+        return value === null || value <= 0 ? "0px" : `max(${share(value, 0, max) * 100}%, var(--em-radius))`;
+    }
+
     private readonly tapElsewhere = (event: PointerEvent): void => {
         const plots = [...this.renderRoot.querySelectorAll(".plot")];
         if (!event.composedPath().some((target) => plots.includes(target as Element))) this.hideTip();
@@ -702,6 +713,7 @@ export class ElectricityMeterCard extends LitElement {
                 --em-plot-border: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
                 --em-plot-grid: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                 --em-radius: 4px;
+                --em-slide: 0.6s;
                 --em-ok: var(--success-color, #43a047);
                 --em-warn: var(--warning-color, #ffa600);
                 --em-alert: var(--error-color, #db4437);
@@ -761,6 +773,24 @@ export class ElectricityMeterCard extends LitElement {
                 height: 8px;
                 border-radius: var(--em-radius);
                 background: var(--em-track);
+            }
+            /* A bar slides to a new value and fades to a new colour, unless the viewer has asked for less motion. */
+            .fill {
+                transition:
+                    width var(--em-slide) ease-out,
+                    height var(--em-slide) ease-out,
+                    background-color var(--em-slide) ease-out;
+            }
+            .tick {
+                transition:
+                    left var(--em-slide) ease-out,
+                    bottom var(--em-slide) ease-out;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .fill,
+                .tick {
+                    transition: none;
+                }
             }
             /* The track's shape cuts the fill, so it is rounded where it starts. A fill is never shorter than the rounding, or
                a low reading would draw as a flat line with no rounding to see. The tick stays outside the clip. */
