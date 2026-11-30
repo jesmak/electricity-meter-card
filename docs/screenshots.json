@@ -3054,6 +3054,33 @@
             }
         },
         {
+            "name": "compact",
+            "width": 440,
+            "card": {
+                "type": "custom:electricity-meter-card",
+                "power": "sensor.meter_power",
+                "phases": [
+                    {
+                        "current": "sensor.meter_current_l1",
+                        "voltage": "sensor.meter_voltage_l1",
+                        "power": "sensor.meter_power_l1"
+                    },
+                    {
+                        "current": "sensor.meter_current_l2",
+                        "voltage": "sensor.meter_voltage_l2",
+                        "power": "sensor.meter_power_l2"
+                    },
+                    {
+                        "current": "sensor.meter_current_l3",
+                        "voltage": "sensor.meter_voltage_l3",
+                        "power": "sensor.meter_power_l3"
+                    }
+                ],
+                "height_mode": "fixed",
+                "height": 171
+            }
+        },
+        {
             "name": "single-phase",
             "width": 440,
             "card": {

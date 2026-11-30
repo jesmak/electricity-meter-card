@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chartGrowth } from "../src/growth";
+import { chartGrowth, heldHeight } from "../src/layout";
 
 describe("chartGrowth", () => {
     it("shares the spare room evenly, what doesn't share evenly going to the last chart", () => {
@@ -24,5 +24,24 @@ describe("chartGrowth", () => {
     it("grows nothing with no room and no phases", () => {
         expect(chartGrowth([0], 0)).toEqual([0]);
         expect(chartGrowth([], 12)).toEqual([]);
+    });
+});
+
+describe("heldHeight", () => {
+    it("is the rows set in a sections view's layout tab", () => {
+        expect(heldHeight({ grid_options: { rows: 3 } }, "grid")).toBe(184);
+        expect(heldHeight({ layout_options: { grid_rows: 7 } }, "grid")).toBe(440);
+        expect(heldHeight({ grid_options: { rows: "auto" } }, "grid")).toBeUndefined();
+    });
+
+    it("is the height or the most height set in YAML outside a sections view", () => {
+        expect(heldHeight({ height_mode: "fixed", height: 171 }, undefined)).toBe(171);
+        expect(heldHeight({ height: 171 }, undefined)).toBe(171);
+        expect(heldHeight({ height_mode: "max", max_height: 200 }, undefined)).toBe(200);
+    });
+
+    it("is nothing on automatic height, or with rows outside a sections view", () => {
+        expect(heldHeight({}, "grid")).toBeUndefined();
+        expect(heldHeight({ grid_options: { rows: 3 } }, undefined)).toBeUndefined();
     });
 });

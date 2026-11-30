@@ -8,8 +8,8 @@ voltage within the allowed band and its power, now and over the last hours.
 <p>
 <img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/three-phase-light.png#gh-light-mode-only" width="400" alt="A three-phase meter at 9.19 kW of 17.3 kW, each phase with its current, power and the day's maximum, a bar against the 25 A fuse, a chart of its last 24 hours with the evening's sauna on all three phases, and its voltage within the allowed band, L2 amber at 16.2 A">
 <img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/three-phase-dark.png#gh-dark-mode-only" width="400" alt="A three-phase meter at 9.19 kW of 17.3 kW, each phase with its current, power and the day's maximum, a bar against the 25 A fuse, a chart of its last 24 hours with the evening's sauna on all three phases, and its voltage within the allowed band, L2 amber at 16.2 A">
-<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/single-phase-light.png#gh-light-mode-only" width="400" alt="A cabin's single phase on a 16 A fuse at 5.4 A, a heater cycling through the night in its chart">
-<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/single-phase-dark.png#gh-dark-mode-only" width="400" alt="A cabin's single phase on a 16 A fuse at 5.4 A, a heater cycling through the night in its chart">
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/compact-light.png#gh-light-mode-only" width="400" alt="The same meter compact, held to a low height: the total and its bar, a chart of the total's last 24 hours, and each phase as a chip whose background fills against the fuse, L2's amber">
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/compact-dark.png#gh-dark-mode-only" width="400" alt="The same meter compact, held to a low height: the total and its bar, a chart of the total's last 24 hours, and each phase as a chip whose background fills against the fuse, L2's amber">
 </p>
 
 ## What is it?
@@ -21,7 +21,8 @@ today, whether the voltage stays where it should, and what the day has looked li
 Each phase shows its current now with a bar against the fuse, its power, and the window's maximum as a tick on the bar.
 Beside them a chart of the current over the window, each period's mean as a line and its lowest and highest value as a
 band around it, and under the chart the voltage's range over the window within the allowed band, with the voltage now
-on it. Above the phases, the total power against what the fuse allows on all of them, with its maximum.
+on it. Above the phases, the total power against what the fuse allows on all of them, with its maximum. Held to a lower
+height than that needs, the card turns compact, to fit beside small cards.
 
 It reads only Home Assistant's own data, the sensors' states and the recorder's statistics. One to three phases, of
 any meter.
@@ -44,7 +45,9 @@ any meter.
 
 ## Options
 
-Every option can be set in the card's visual editor.
+Every option can be set in the card's visual editor, except `height_mode`, `height` and `max_height`, which are set in
+YAML. In a sections view the layout tab sets the card's height. They are for where there is no layout tab, such as a
+masonry view or a stack.
 
 | Name              | Type    | Description                                                                                     | Default                  |
 | ----------------- | ------- | ----------------------------------------------------------------------------------------------- | ------------------------ |
@@ -57,6 +60,9 @@ Every option can be set in the card's visual editor.
 | `hours_to_show`   | number  | How many hours back the charts, the voltage range and the maximums reach                        | 24                       |
 | `show_range`      | boolean | Draws each period's lowest and highest current as a band around its mean                        | true                     |
 | `row_step`        | string  | How the card rounds its height on automatic rows in a sections view, `full` rows or `half` rows | `full`                   |
+| `height_mode`     | string  | `auto` for the height the content needs, `fixed` for `height`, `max` to grow up to `max_height` | `auto`                   |
+| `height`          | number  | The card's height in pixels with `height_mode: fixed`                                           |                          |
+| `max_height`      | number  | The card's most height in pixels with `height_mode: max`                                        |                          |
 
 Each phase:
 
@@ -77,13 +83,22 @@ they are left out.
 
 Each phase shows its name, its current now, its power, and the window's maximum current. The bar beside them is as tall
 as the chart and runs from 0 to the fuse, its tick at the maximum. The chart has the same scale, its grid every 5 A, or
-every 10 A over a 40 A fuse. Hover over it, or tap it, for the period's mean, its range and its voltage. A tapped popup stays until you tap
-somewhere else or scroll. The hours of
-the window are under the last phase's chart.
+every 10 A over a 40 A fuse. Hover over it, or tap it, for the period's mean, its range and its voltage. A tapped popup
+stays until you tap somewhere else or scroll. The hours of the window are under the last phase's chart.
 
 The voltage band runs 13 % either side of nominal. The red marks are the allowed limits, 10 % either side (207 V and
 253 V at 230 V, as EN 50160 allows), the middle mark is nominal, the bar is the window's range and the marker in the
 theme's text colour the voltage now.
+
+### The compact layout
+
+When the card is held lower than its full layout needs, by rows set in a sections view's layout tab or by `height` or
+`max_height`, it shows a compact layout instead. The header and the total's bar stay, then a chart of the total power
+over the window, scaled to what the fuse allows, and each phase as a chip with its name and current. The chip's
+background fills from the left to the current's share of the fuse, in the same colours as the bars, and the window's
+maximum current is marked by notches at its edges. The chart takes whatever room the card is held to beyond the rest,
+and has the same popup. It needs a total power sensor, and without one the card is the header and the chips. On
+automatic height the card is always full.
 
 ### Colours
 
@@ -95,18 +110,20 @@ has a colour of its own. The colours come from the theme's success, warning and 
 ### History
 
 Up to 48 hours the charts and the maximums use the recorder's 5-minute statistics, so a short peak shows. Beyond that
-they use its hourly statistics. The card fetches them again every 5 to 6 minutes, or every 15 to 16 with hourly ones. A sensor the
-recorder has no statistics for shows its reading now and an empty chart.
+they use its hourly statistics. The card fetches them again every 5 to 6 minutes, or every 15 to 16 with hourly ones. A
+sensor the recorder has no statistics for shows its reading now and an empty chart.
 
 ## Sizes
 
 The card takes a whole section, and its layout follows the card's width. Under 380 pixels the gaps and the large
-numbers shrink so the charts keep their room. Its height depends on its configuration alone, and the card is never
-lower than what its phases need, three to seven rows in a sections view.
+numbers shrink so the charts keep their room. Its height depends on its configuration alone. The full layout needs three
+to seven rows in a sections view by its phases and sensors, and the compact one two or three, which is the least the
+layout tab allows.
 
 On automatic rows in a sections view the card takes whole rows, so the cards under it stay on the rows, or with
 `row_step: half` half rows. Each chart first grows to the height of its phase's numbers, and the room left over is then
-shared between the charts.
+shared between the charts. Held to rows set in the layout tab, the full layout gives the charts the room under a row,
+and the compact one gives all the room to its chart.
 
 ## Examples
 
@@ -128,6 +145,11 @@ phases:
 ```
 
 ### A single phase on a 16 A fuse
+
+<p>
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/single-phase-light.png#gh-light-mode-only" width="450" alt="A cabin's single phase on a 16 A fuse at 5.4 A, a heater cycling through the night in its chart">
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/single-phase-dark.png#gh-dark-mode-only" width="450" alt="A cabin's single phase on a 16 A fuse at 5.4 A, a heater cycling through the night in its chart">
+</p>
 
 ```yaml
 type: custom:electricity-meter-card
@@ -178,6 +200,7 @@ is the file the Marketplace installs and is committed to the repository.
 | `src/electricity-meter-card.ts` | The card itself                                                                    |
 | `src/editor.ts`                 | The visual editor                                                                  |
 | `src/meter.ts`                  | Readings in the card's units, how loaded a phase is, and the statistics as periods |
+| `src/layout.ts`                 | When the card is compact, and what each phase's chart grows by                     |
 | `src/height.ts`                 | The height a card is held to, shared with the author's other cards                 |
 | `src/rows.ts`                   | Rounding to the rows of a sections view, shared with the author's other cards      |
 | `src/localize/languages/`       | The card's texts, one JSON file per language                                       |

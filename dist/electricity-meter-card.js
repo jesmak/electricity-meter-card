@@ -611,6 +611,9 @@ var en_default = {
     title: "Grid",
     invalid_configuration: "Invalid configuration. Give one to three phases, each with its current sensor.",
     invalid_row_step: "Invalid row_step. Use full or half.",
+    invalid_height: "Invalid height. Use height_mode auto, fixed or max, and heights in pixels.",
+    total: "Total",
+    compact_scale: "{hours} h \xB7 max {power}",
     peak_total: "max {power} at {time}",
     peak_phase: "max {current}",
     voltage_now: "{voltage} now",
@@ -655,6 +658,9 @@ var fi_default = {
     title: "S\xE4hk\xF6verkko",
     invalid_configuration: "Virheelliset asetukset. Anna yhdest\xE4 kolmeen vaihetta, kullekin virta-anturi.",
     invalid_row_step: "Virheellinen row_step. K\xE4yt\xE4 arvoa full tai half.",
+    invalid_height: "Virheellinen korkeus. K\xE4yt\xE4 height_mode-arvoa auto, fixed tai max ja korkeuksia pikselein\xE4.",
+    total: "Yhteens\xE4",
+    compact_scale: "{hours} h \xB7 maks. {power}",
     peak_total: "maks. {power} klo {time}",
     peak_phase: "maks. {current}",
     voltage_now: "{voltage} nyt",
@@ -796,6 +802,11 @@ function gridStep(fuse) {
 }
 
 // src/height.ts
+var HEIGHT_MODES = ["auto", "fixed", "max"];
+var pixels = (value) => value == null || typeof value === "number" && Number.isFinite(value) && value > 0;
+function validHeight(config) {
+  return (config.height_mode == null || HEIGHT_MODES.includes(config.height_mode)) && pixels(config.height) && pixels(config.max_height);
+}
 function heightMode(config) {
   return config.height_mode ?? (config.height ? "fixed" : config.max_height ? "max" : "auto");
 }
@@ -1028,7 +1039,15 @@ ElectricityMeterCardEditor = __decorateClass([
   t3("electricity-meter-card-editor")
 ], ElectricityMeterCardEditor);
 
-// src/growth.ts
+// src/layout.ts
+function heldHeight(config, layout) {
+  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
+  if (layout === "grid" && typeof rows === "number") return rows * ROW_PX - ROW_GAP_PX;
+  const mode = heightMode(config);
+  if (mode === "fixed" && config.height) return config.height;
+  if (mode === "max" && config.max_height) return config.max_height;
+  return void 0;
+}
 function chartGrowth(toNumbers, spare) {
   const each = toNumbers.length ? Math.floor(spare / toNumbers.length) : 0;
   const rest = spare - each * toNumbers.length;
@@ -1061,6 +1080,9 @@ var LINE_PX = 16;
 var VOLTAGE_PX = 7 + 8 + 3 + 15;
 var AXIS_PX = 2 + 14;
 var PADDING_PX = 12 + 14 + 2;
+var COMPACT_HEADER_PX = 28 + 8 + 8;
+var COMPACT_PLOT_PX = 46;
+var COMPACT_CHIPS_PX = 8 + 26;
 var px = (value) => parseFloat(value) || 0;
 var CARD_PARTS = [".hd", ".total", ".phase"].map((part) => `:scope > ${part}`).join(", ");
 var ElectricityMeterCard = class extends i4 {
@@ -1104,6 +1126,7 @@ var ElectricityMeterCard = class extends i4 {
     phases.some((phase) => !phase || typeof phase.current !== "string") || !number(config.fuse) || !number(config.nominal_voltage) || !number(config.hours_to_show)) {
       throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
     }
+    if (!validHeight(config)) throw new Error(translate(browserLanguage(), "common.invalid_height"));
     if (!validRowStep(config)) throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
     this.config = { ...config, phases: phases.map((phase) => ({ ...phase })) };
   }
@@ -1114,13 +1137,27 @@ var ElectricityMeterCard = class extends i4 {
    * hair over 440 in floating point, which its ceil also takes for a row more.
    */
   getCardSize() {
-    return ((this.filled || filledHeight(this.minimumHeight(), this.config ?? {})) - 1) / 50;
+    const held = heldHeight(this.config ?? {}, this.layout);
+    return ((held ?? (this.filled || filledHeight(this.fullHeight(), this.config ?? {}))) - 1) / 50;
   }
   getGridOptions() {
-    return { columns: 12, min_columns: 12, rows: "auto", min_rows: gridMinRows(this.minimumHeight()) };
+    return { columns: 12, min_columns: 12, rows: "auto", min_rows: gridMinRows(this.compactHeight()) };
   }
-  /** The card's height from its configuration alone, with no room left over given to the charts. */
+  /** Whether the card is held lower than its full layout needs, so it shows its compact layout. */
+  get compact() {
+    const held = heldHeight(this.config ?? {}, this.layout);
+    return held !== void 0 && held < this.fullHeight();
+  }
+  /** The height the layout shown needs, from the configuration alone. */
   minimumHeight() {
+    return this.compact ? this.compactHeight() : this.fullHeight();
+  }
+  /** The compact layout's height from its configuration alone, with its chart at its own height. */
+  compactHeight() {
+    return PADDING_PX + COMPACT_HEADER_PX + (this.totalPower ? 8 + COMPACT_PLOT_PX : 0) + COMPACT_CHIPS_PX;
+  }
+  /** The full layout's height from its configuration alone, with no room left over given to the charts. */
+  fullHeight() {
     const phases = this.config?.phases ?? [];
     return phases.reduce((sum, phase, i5) => {
       const numbers = NAME_CURRENT_PX + (phase.power ? LINE_PX : 0) + LINE_PX;
@@ -1232,6 +1269,11 @@ var ElectricityMeterCard = class extends i4 {
   fillRows() {
     const card = this.renderRoot.querySelector("ha-card");
     if (!card || !card.clientWidth || !this.config) return;
+    if (this.compact) {
+      if (this.filled) this.filled = 0;
+      if (this.grow) this.grow = "";
+      return;
+    }
     const scale = drawnScale(card);
     const style = getComputedStyle(card);
     let content = px(style.borderTopWidth) + px(style.borderBottomWidth) + px(style.paddingTop) + px(style.paddingBottom);
@@ -1261,6 +1303,7 @@ var ElectricityMeterCard = class extends i4 {
     if (grow !== this.grow) this.grow = grow;
   }
   cardStyle() {
+    if (this.compact) return `height: ${Math.max(heldHeight(this.config, this.layout), this.compactHeight())}px`;
     const style = filledStyle(this.config, this.layout, this.minimumHeight(), this.filled);
     const rows = this.config.grid_options?.rows;
     const held = this.layout === "grid" && typeof rows === "number" ? `min-height: ${rows * ROW_PX - ROW_GAP_PX}px` : "";
@@ -1271,13 +1314,22 @@ var ElectricityMeterCard = class extends i4 {
     const now = Date.now();
     const start = now - this.hours * 36e5;
     const phases = this.config.phases;
+    if (this.compact) {
+      return b2`<ha-card class="compact" style=${this.cardStyle()}>
+                ${this.header(phases, true)} ${this.totalPower ? this.totalChart(start, now) : A}
+                <div class="chips">${phases.map((phase, index) => this.chip(phase, index))}</div>
+                <div class="marker" hidden></div>
+                <div class="tip" role="tooltip" hidden></div>
+            </ha-card>`;
+    }
     return b2`<ha-card style=${this.cardStyle()}>
             ${this.header(phases)} ${phases.map((phase, index) => this.phase(phase, index, index === phases.length - 1, start, now))}
             <div class="marker" hidden></div>
             <div class="tip" role="tooltip" hidden></div>
         </ha-card>`;
   }
-  header(phases) {
+  /** The title, the total power and its bar against the most the fuse allows, with its maximum under it but in the compact layout, whose chart says it. */
+  header(phases, compact = false) {
     const states = this.hass.states;
     const total = this.totalPower ? reading(states[this.totalPower], "power") : phases.every((p3) => p3.power) ? phases.reduce((sum, p3) => {
       const value = reading(states[p3.power], "power");
@@ -1301,15 +1353,15 @@ var ElectricityMeterCard = class extends i4 {
                     </div>
                     ${peak ? b2`<div class="tick" style="left: ${share(top, 0, max) * 100}%"></div>` : A}
                 </div>
-                <div class="labels">
-                    <span>
-                        ${peak ? this.format("common.peak_total", {
+                ${compact ? A : b2`<div class="labels">
+                              <span>
+                                  ${peak ? this.format("common.peak_total", {
       power: `${this.number(top, 1)} kW`,
       time: this.time(peak.max >= (total ?? 0) ? peak.start : Date.now())
     }) : A}
-                    </span>
-                    <span>${this.number(max, 1)} kW</span>
-                </div>
+                              </span>
+                              <span>${this.number(max, 1)} kW</span>
+                          </div>`}
             </div>`;
   }
   phase(phase, index, last, start, now) {
@@ -1357,11 +1409,11 @@ var ElectricityMeterCard = class extends i4 {
     for (let amps = step2; amps < this.fuse; amps += step2)
       lines.push(w`<line class="grid" x1="0" x2="100" y1=${y3(amps)} y2=${y3(amps)} />`);
     for (const quarter of [1, 2, 3]) lines.push(w`<line class="grid" y1="0" y2="100" x1=${quarter * 25} x2=${quarter * 25} />`);
-    const voltages = this.series(phase.voltage);
+    const chart = { name, periods: currents, unit: "A", digits: 1, max: this.fuse, voltages: this.series(phase.voltage) };
     return b2`<div
             class="plot"
-            @pointermove=${(event) => this.tip(event, name, currents, voltages, start, span)}
-            @pointerdown=${(event) => this.tip(event, name, currents, voltages, start, span)}
+            @pointermove=${(event) => this.tip(event, chart, start, span)}
+            @pointerdown=${(event) => this.tip(event, chart, start, span)}
             @pointerleave=${(event) => event.pointerType !== "touch" && this.hideTip()}
             @pointercancel=${this.hideTip}
         >
@@ -1373,6 +1425,56 @@ var ElectricityMeterCard = class extends i4 {
                 ${runs.map((run) => w`<polyline class="mean" points=${run.map((p3) => `${x2(p3)},${y3(p3.mean)}`).join(" ")} />`)}
             </svg>
             <span class="scale">${this.number(this.fuse, 0)} A</span>
+        </div>`;
+  }
+  /** The compact layout's chart of the total power over the window, scaled to the most the fuse allows, the line over a faint fill. */
+  totalChart(start, now) {
+    const periods = this.series(this.totalPower);
+    const max = maxPower(this.config.phases.length, this.fuse, this.nominal);
+    const period = periodOf(this.hours).ms;
+    const span = now - start;
+    const x2 = (p3) => ((p3.start + period / 2 - start) / span * 100).toFixed(2);
+    const y3 = (value) => ((1 - share(value, 0, max)) * 100).toFixed(2);
+    const runs = runsOf(periods, period).map(
+      (run) => run.length > 1 ? run : [
+        { ...run[0], start: run[0].start - period / 2 },
+        { ...run[0], start: run[0].start + period / 2 }
+      ]
+    );
+    const top = Math.max(peakOf(periods)?.max ?? 0, reading(this.hass.states[this.totalPower], "power") ?? 0);
+    const chart = { name: this.text("common.total"), periods, unit: "kW", digits: 2, max, voltages: [] };
+    return b2`<div
+            class="plot total-plot"
+            @pointermove=${(event) => this.tip(event, chart, start, span)}
+            @pointerdown=${(event) => this.tip(event, chart, start, span)}
+            @pointerleave=${(event) => event.pointerType !== "touch" && this.hideTip()}
+            @pointercancel=${this.hideTip}
+        >
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                ${[0.25, 0.5, 0.75].map((q) => w`<line class="grid" x1="0" x2="100" y1=${y3(max * q)} y2=${y3(max * q)} />`)}
+                ${runs.map((run) => w`<polygon class="area" points="${x2(run[0])},100 ${run.map((p3) => `${x2(p3)},${y3(p3.mean)}`).join(" ")} ${x2(run[run.length - 1])},100" />`)}
+                ${runs.map((run) => w`<polyline class="mean" points=${run.map((p3) => `${x2(p3)},${y3(p3.mean)}`).join(" ")} />`)}
+            </svg>
+            <span class="scale"
+                >${periods.length ? this.format("common.compact_scale", { hours: this.number(this.hours, 0), power: `${this.number(top, 1)} kW` }) : `${this.number(this.hours, 0)} h`}</span
+            >
+        </div>`;
+  }
+  /** A phase in the compact layout: its name and current on a chip whose background fills to the current's share of the fuse, its maximum as notches at the chip's edges. */
+  chip(phase, index) {
+    const current = phase.current ? reading(this.hass.states[phase.current], "current") : null;
+    const currents = this.series(phase.current);
+    const top = Math.max(peakOf(currents)?.max ?? 0, current ?? 0);
+    const loaded = current === null ? "" : level(current, this.fuse);
+    return b2`<div class="chip" style="--em-phase: var(--em-phase-${index + 1})">
+            <div class="clip">
+                ${current === null || current <= 0 ? A : b2`<div class="fill ${loaded}" style="width: max(${share(current, 0, this.fuse) * 100}%, var(--em-radius))"></div>`}
+            </div>
+            ${currents.length ? b2`<div class="tick" style="left: ${share(top, 0, this.fuse) * 100}%"></div>` : A}
+            <div class="chip-text">
+                <span class="name">${phase.name || `L${index + 1}`}</span>
+                <span class="current">${current === null ? "\u2013" : `${this.number(current, 1)} A`}</span>
+            </div>
         </div>`;
   }
   /** The hours under the last phase's chart: the window's start, its quarters and now. */
@@ -1408,11 +1510,12 @@ var ElectricityMeterCard = class extends i4 {
             </div>`;
   }
   /**
-   * The popup over a phase's chart: the period nearest the pointer, its mean, its range and the voltage in it, and a line
+   * The popup over a chart: the period nearest the pointer, its mean, its range and a phase's voltage in it, and a line
    * down the chart at that period with a dot on its mean. Drawn by hand, not with the redraw of the card, as it follows
    * every movement of the pointer.
    */
-  tip(event, name, currents, voltages, start, span) {
+  tip(event, chart, start, span) {
+    const currents = chart.periods;
     const card = this.renderRoot.querySelector("ha-card");
     const tip = card?.querySelector(":scope > .tip");
     const marker = card?.querySelector(":scope > .marker");
@@ -1433,14 +1536,15 @@ var ElectricityMeterCard = class extends i4 {
     marker.style.top = `${top - cardBox.top}px`;
     marker.style.height = `${height}px`;
     const dot = document.createElement("b");
-    dot.style.top = `${(1 - share(nearest.mean, 0, this.fuse)) * 100}%`;
+    dot.style.top = `${(1 - share(nearest.mean, 0, chart.max)) * 100}%`;
     marker.replaceChildren(document.createElement("span"), dot);
     marker.hidden = false;
-    const voltage = voltages.find((p3) => p3.start === nearest.start);
+    const voltage = chart.voltages.find((p3) => p3.start === nearest.start);
+    const value = (v2) => this.number(v2, chart.digits);
     const lines = [
-      `${name} \xB7 ${this.time(nearest.start)}\u2013${this.time(nearest.start + period)}`,
-      this.format("common.tip_mean", { value: `${this.number(nearest.mean, 1)} A` }),
-      this.format("common.tip_range", { min: this.number(nearest.min, 1), max: `${this.number(nearest.max, 1)} A` }),
+      `${chart.name} \xB7 ${this.time(nearest.start)}\u2013${this.time(nearest.start + period)}`,
+      this.format("common.tip_mean", { value: `${value(nearest.mean)} ${chart.unit}` }),
+      this.format("common.tip_range", { min: value(nearest.min), max: `${value(nearest.max)} ${chart.unit}` }),
       ...voltage ? [`${this.number(voltage.mean, 0)} V (${this.number(voltage.min, 0)}\u2013${this.number(voltage.max, 0)})`] : []
     ];
     tip.replaceChildren(...lines.map((line) => Object.assign(document.createElement("div"), { textContent: line })));
@@ -1781,6 +1885,97 @@ var ElectricityMeterCard = class extends i4 {
                 border-radius: 50%;
                 background: var(--primary-text-color);
                 box-shadow: 0 0 0 2px var(--card-background-color, #fff);
+            }
+            /* The compact layout: held to a height, its chart takes whatever room the header and the chips leave. */
+            ha-card.compact .hd-total {
+                font-size: 26px;
+            }
+            ha-card.compact .total-plot {
+                flex: 1 1 auto;
+                height: auto;
+                min-height: ${COMPACT_PLOT_PX}px;
+            }
+            .total-plot polygon.area {
+                fill: var(--primary-color);
+                opacity: 0.18;
+            }
+            .total-plot polyline.mean {
+                stroke: var(--primary-color);
+            }
+            .chips {
+                display: flex;
+                gap: 6px;
+            }
+            .chip {
+                position: relative;
+                flex: 1 1 0;
+                min-width: 0;
+                height: 26px;
+                border-radius: var(--em-radius);
+                background: var(--em-track);
+            }
+            .chip .fill {
+                position: absolute;
+                inset: 0 auto 0 0;
+            }
+            /* A faint fill, so the current stays readable on it, louder as the level rises. */
+            .chip .fill.ok {
+                background: color-mix(in srgb, var(--em-ok) 30%, transparent);
+            }
+            .chip .fill.warn {
+                background: color-mix(in srgb, var(--em-warn) 38%, transparent);
+            }
+            .chip .fill.alert {
+                background: color-mix(in srgb, var(--em-alert) 42%, transparent);
+            }
+            /* The maximum as notches at the chip's top and bottom edges, clear of the text between them. */
+            .chip .tick {
+                position: absolute;
+                z-index: 1;
+                top: -2px;
+                bottom: -2px;
+                width: 2px;
+                margin-left: -1px;
+                background: linear-gradient(
+                    var(--primary-text-color) 0 6px,
+                    transparent 6px calc(100% - 6px),
+                    var(--primary-text-color) calc(100% - 6px)
+                );
+                opacity: 0.75;
+            }
+            .chip-text {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                padding: 0 8px;
+                font-size: 13px;
+                line-height: 26px;
+                white-space: nowrap;
+            }
+            .chip-text .name {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                color: var(--secondary-text-color);
+            }
+            .chip-text .name::before {
+                content: "";
+                flex: none;
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: var(--em-phase);
+            }
+            /* In the text's own colour, as the fill already shows the level and a coloured number on it reads poorly in a light theme. */
+            .chip-text .current {
+                font-weight: 500;
+                font-variant-numeric: tabular-nums;
             }
             /* Under 380 px of card the gaps and the big numbers shrink, so the charts keep their room. */
             @container (max-width: 346px) {

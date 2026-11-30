@@ -41,29 +41,49 @@ describe("setConfig", () => {
     });
 });
 
+const full = [1, 2, 3].map((n) => phase(n, { voltage: `sensor.voltage_l${n}`, power: `sensor.power_l${n}` }));
+const compact = (element: ElectricityMeterCard) => (element as unknown as { compact: boolean }).compact;
+
 describe("getCardSize", () => {
     // Home Assistant's cardSizeToGridRows (compute-card-grid-size.ts), which its layout editor sets the rows by when fit to
     // content is turned off.
     const gridRows = (size: number) => Math.max(1, Math.ceil((size * 50 + 8) / 64));
 
-    it("gives the layout editor the rows the card fills, not a row more", () => {
-        for (const phases of [
-            [phase(1)],
-            [1, 2, 3].map((n) => phase(n, { voltage: `sensor.voltage_l${n}`, power: `sensor.power_l${n}` })),
-        ]) {
-            const element = card({ type: "custom:electricity-meter-card", phases });
-            expect(gridRows(element.getCardSize())).toBe(element.getGridOptions().min_rows);
-        }
+    it("gives the layout editor the rows the full layout fills, not a row more", () => {
+        expect(gridRows(card({ type: "custom:electricity-meter-card", phases: [phase(1)] }).getCardSize())).toBe(3);
+        expect(gridRows(card({ type: "custom:electricity-meter-card", phases: full }).getCardSize())).toBe(7);
     });
 });
 
 describe("getGridOptions", () => {
-    it("needs three rows for a bare phase and seven for three phases with every sensor", () => {
-        expect(card({ type: "custom:electricity-meter-card", phases: [phase(1)] }).getGridOptions()).toMatchObject({
+    it("lets the card be as low as its compact layout, three rows with a total power sensor and two without", () => {
+        expect(card({ type: "custom:electricity-meter-card", power: "sensor.power", phases: full }).getGridOptions()).toMatchObject({
             min_rows: 3,
             min_columns: 12,
         });
-        const full = [1, 2, 3].map((n) => phase(n, { voltage: `sensor.voltage_l${n}`, power: `sensor.power_l${n}` }));
-        expect(card({ type: "custom:electricity-meter-card", phases: full }).getGridOptions()).toMatchObject({ min_rows: 7 });
+        expect(card({ type: "custom:electricity-meter-card", phases: [1, 2, 3].map((n) => phase(n)) }).getGridOptions()).toMatchObject({
+            min_rows: 2,
+        });
+    });
+});
+
+describe("the compact layout", () => {
+    it("is shown when the card is held lower than the full layout needs", () => {
+        expect(compact(card({ type: "custom:electricity-meter-card", phases: full, height_mode: "fixed", height: 171 }))).toBe(true);
+        const held = card({ type: "custom:electricity-meter-card", phases: full, grid_options: { rows: 3 } });
+        held.layout = "grid";
+        expect(compact(held)).toBe(true);
+    });
+
+    it("isn't shown on automatic height, or when the card is held as high as the full layout needs", () => {
+        expect(compact(card({ type: "custom:electricity-meter-card", phases: full }))).toBe(false);
+        expect(compact(card({ type: "custom:electricity-meter-card", phases: full, height_mode: "fixed", height: 430 }))).toBe(false);
+        const held = card({ type: "custom:electricity-meter-card", phases: full, grid_options: { rows: 7 } });
+        held.layout = "grid";
+        expect(compact(held)).toBe(false);
+    });
+
+    it("refuses a height mode it doesn't know", () => {
+        expect(() => card({ type: "custom:electricity-meter-card", phases: [phase(1)], height_mode: "tall" })).toThrow();
     });
 });
