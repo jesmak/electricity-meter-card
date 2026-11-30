@@ -1074,6 +1074,10 @@ var ElectricityMeterCard = class extends i4 {
     this.fetchedAt = 0;
     this.fetching = false;
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
+    this.tapElsewhere = (event) => {
+      const plots = [...this.renderRoot.querySelectorAll(".plot")];
+      if (!event.composedPath().some((target) => plots.includes(target))) this.hideTip();
+    };
     this.hideTip = () => {
       for (const part of this.renderRoot.querySelectorAll("ha-card > .tip, ha-card > .marker")) part.hidden = true;
     };
@@ -1103,8 +1107,14 @@ var ElectricityMeterCard = class extends i4 {
     if (!validRowStep(config)) throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
     this.config = { ...config, phases: phases.map((phase) => ({ ...phase })) };
   }
+  /**
+   * The card's height in 50 px units, unrounded. Home Assistant's layout editor turns it into the rows it sets when fit to
+   * content is turned off (`ceil((size × 50 + 8) / 64)`, its compute-card-grid-size.ts), so the size of the rows the card
+   * fills gives exactly those rows. Rounded up, 430 px became 450 and a row more. A pixel less, as 440 / 50 × 50 is a
+   * hair over 440 in floating point, which its ceil also takes for a row more.
+   */
   getCardSize() {
-    return Math.ceil(this.minimumHeight() / 50);
+    return ((this.filled || filledHeight(this.minimumHeight(), this.config ?? {})) - 1) / 50;
   }
   getGridOptions() {
     return { columns: 12, min_columns: 12, rows: "auto", min_rows: gridMinRows(this.minimumHeight()) };
@@ -1142,11 +1152,13 @@ var ElectricityMeterCard = class extends i4 {
       if (Date.now() - this.fetchedAt >= every) this.fetchedFor = "";
       this.requestUpdate();
     }, 6e4);
+    document.addEventListener("pointerdown", this.tapElsewhere, true);
     this.requestUpdate();
   }
   disconnectedCallback() {
     super.disconnectedCallback();
     window.clearInterval(this.timer);
+    document.removeEventListener("pointerdown", this.tapElsewhere, true);
     this.resizes?.disconnect();
     cancelAnimationFrame(this.frame ?? 0);
   }
@@ -1249,7 +1261,10 @@ var ElectricityMeterCard = class extends i4 {
     if (grow !== this.grow) this.grow = grow;
   }
   cardStyle() {
-    return filledStyle(this.config, this.layout, this.minimumHeight(), this.filled);
+    const style = filledStyle(this.config, this.layout, this.minimumHeight(), this.filled);
+    const rows = this.config.grid_options?.rows;
+    const held = this.layout === "grid" && typeof rows === "number" ? `min-height: ${rows * ROW_PX - ROW_GAP_PX}px` : "";
+    return [style, held].filter(Boolean).join("; ");
   }
   render() {
     if (!this.config || !this.hass) return A;
@@ -1281,7 +1296,9 @@ var ElectricityMeterCard = class extends i4 {
             </div>
             <div class="total">
                 <div class="hbar">
-                    ${total === null ? A : b2`<div class="fill ${level(total, max)}" style="width: ${share(total, 0, max) * 100}%"></div>`}
+                    <div class="clip">
+                        ${total === null || total <= 0 ? A : b2`<div class="fill ${level(total, max)}" style="width: max(${share(total, 0, max) * 100}%, var(--em-radius))"></div>`}
+                    </div>
                     ${peak ? b2`<div class="tick" style="left: ${share(top, 0, max) * 100}%"></div>` : A}
                 </div>
                 <div class="labels">
@@ -1313,7 +1330,9 @@ var ElectricityMeterCard = class extends i4 {
                 ${currents.length || current !== null ? b2`<div class="sub">${this.format("common.peak_phase", { current: `${this.number(top, 1)} A` })}</div>` : A}
             </div>
             <div class="vbar">
-                ${current === null ? A : b2`<div class="fill ${level(current, this.fuse)}" style="height: ${share(current, 0, this.fuse) * 100}%"></div>`}
+                <div class="clip">
+                    ${current === null || current <= 0 ? A : b2`<div class="fill ${level(current, this.fuse)}" style="height: max(${share(current, 0, this.fuse) * 100}%, var(--em-radius))"></div>`}
+                </div>
                 ${currents.length ? b2`<div class="tick" style="bottom: ${share(top, 0, this.fuse) * 100}%"></div>` : A}
             </div>
             <div class="side">
@@ -1343,7 +1362,7 @@ var ElectricityMeterCard = class extends i4 {
             class="plot"
             @pointermove=${(event) => this.tip(event, name, currents, voltages, start, span)}
             @pointerdown=${(event) => this.tip(event, name, currents, voltages, start, span)}
-            @pointerleave=${this.hideTip}
+            @pointerleave=${(event) => event.pointerType !== "touch" && this.hideTip()}
             @pointercancel=${this.hideTip}
         >
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -1522,10 +1541,18 @@ var ElectricityMeterCard = class extends i4 {
                 border-radius: var(--em-radius);
                 background: var(--em-track);
             }
+            /* The track's shape cuts the fill, so it is rounded where it starts. A fill is never shorter than the rounding, or
+               a low reading would draw as a flat line with no rounding to see. The tick stays outside the clip. */
+            .hbar .clip,
+            .vbar .clip {
+                position: absolute;
+                inset: 0;
+                overflow: hidden;
+                border-radius: var(--em-radius);
+            }
             .hbar .fill {
                 position: absolute;
                 inset: 0 auto 0 0;
-                border-radius: var(--em-radius) 0 0 var(--em-radius);
             }
             .hbar .tick {
                 position: absolute;
@@ -1615,7 +1642,6 @@ var ElectricityMeterCard = class extends i4 {
             .vbar .fill {
                 position: absolute;
                 inset: auto 0 0 0;
-                border-radius: 0 0 var(--em-radius) var(--em-radius);
             }
             .vbar .tick {
                 position: absolute;

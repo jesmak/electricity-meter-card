@@ -77,7 +77,8 @@ they are left out.
 
 Each phase shows its name, its current now, its power, and the window's maximum current. The bar beside them is as tall
 as the chart and runs from 0 to the fuse, its tick at the maximum. The chart has the same scale, its grid every 5 A, or
-every 10 A over a 40 A fuse. Hover over it or touch it for the period's mean, its range and its voltage. The hours of
+every 10 A over a 40 A fuse. Hover over it, or tap it, for the period's mean, its range and its voltage. A tapped popup stays until you tap
+somewhere else or scroll. The hours of
 the window are under the last phase's chart.
 
 The voltage band runs 13 % either side of nominal. The red marks are the allowed limits, 10 % either side (207 V and

@@ -41,6 +41,22 @@ describe("setConfig", () => {
     });
 });
 
+describe("getCardSize", () => {
+    // Home Assistant's cardSizeToGridRows (compute-card-grid-size.ts), which its layout editor sets the rows by when fit to
+    // content is turned off.
+    const gridRows = (size: number) => Math.max(1, Math.ceil((size * 50 + 8) / 64));
+
+    it("gives the layout editor the rows the card fills, not a row more", () => {
+        for (const phases of [
+            [phase(1)],
+            [1, 2, 3].map((n) => phase(n, { voltage: `sensor.voltage_l${n}`, power: `sensor.power_l${n}` })),
+        ]) {
+            const element = card({ type: "custom:electricity-meter-card", phases });
+            expect(gridRows(element.getCardSize())).toBe(element.getGridOptions().min_rows);
+        }
+    });
+});
+
 describe("getGridOptions", () => {
     it("needs three rows for a bare phase and seven for three phases with every sensor", () => {
         expect(card({ type: "custom:electricity-meter-card", phases: [phase(1)] }).getGridOptions()).toMatchObject({

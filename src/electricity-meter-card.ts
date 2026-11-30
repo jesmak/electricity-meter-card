@@ -31,7 +31,7 @@ import {
     voltageLevel,
 } from "./meter";
 import type { Level, Period } from "./meter";
-import { drawnScale, fillLimit, filledHeight, filledStyle, heldSpare, spareRoom, validRowStep } from "./rows";
+import { ROW_GAP_PX, ROW_PX, drawnScale, fillLimit, filledHeight, filledStyle, heldSpare, spareRoom, validRowStep } from "./rows";
 import { gridMinRows } from "./height";
 import type { ElectricityMeterCardConfig, PhaseConfig } from "./types";
 
@@ -147,8 +147,14 @@ export class ElectricityMeterCard extends LitElement {
         this.config = { ...config, phases: phases.map((phase) => ({ ...phase })) };
     }
 
+    /**
+     * The card's height in 50 px units, unrounded. Home Assistant's layout editor turns it into the rows it sets when fit to
+     * content is turned off (`ceil((size × 50 + 8) / 64)`, its compute-card-grid-size.ts), so the size of the rows the card
+     * fills gives exactly those rows. Rounded up, 430 px became 450 and a row more. A pixel less, as 440 / 50 × 50 is a
+     * hair over 440 in floating point, which its ceil also takes for a row more.
+     */
     public getCardSize(): number {
-        return Math.ceil(this.minimumHeight() / 50);
+        return ((this.filled || filledHeight(this.minimumHeight(), this.config ?? {})) - 1) / 50;
     }
 
     public getGridOptions(): Record<string, unknown> {
@@ -195,6 +201,8 @@ export class ElectricityMeterCard extends LitElement {
             if (Date.now() - this.fetchedAt >= every) this.fetchedFor = "";
             this.requestUpdate();
         }, 60_000);
+        // A popup opened by a tap stays until a tap somewhere else, as a finger lifted leaves the chart at once.
+        document.addEventListener("pointerdown", this.tapElsewhere, true);
         // A card moved in edit mode is disconnected and connected again, and its observers start over at the next render.
         this.requestUpdate();
     }
@@ -202,6 +210,7 @@ export class ElectricityMeterCard extends LitElement {
     public disconnectedCallback(): void {
         super.disconnectedCallback();
         window.clearInterval(this.timer);
+        document.removeEventListener("pointerdown", this.tapElsewhere, true);
         this.resizes?.disconnect();
         cancelAnimationFrame(this.frame ?? 0);
     }
@@ -317,7 +326,12 @@ export class ElectricityMeterCard extends LitElement {
     }
 
     private cardStyle(): string {
-        return filledStyle(this.config!, this.layout, this.minimumHeight(), this.filled);
+        const style = filledStyle(this.config!, this.layout, this.minimumHeight(), this.filled);
+        // Held to rows set in the layout tab, the card is also held to their height itself, as the layout editor's preview
+        // gives its `height: 100%` no height to fill.
+        const rows = this.config!.grid_options?.rows;
+        const held = this.layout === "grid" && typeof rows === "number" ? `min-height: ${rows * ROW_PX - ROW_GAP_PX}px` : "";
+        return [style, held].filter(Boolean).join("; ");
     }
 
     protected render(): TemplateResult | typeof nothing {
@@ -355,7 +369,9 @@ export class ElectricityMeterCard extends LitElement {
             </div>
             <div class="total">
                 <div class="hbar">
-                    ${total === null ? nothing : html`<div class="fill ${level(total, max)}" style="width: ${share(total, 0, max) * 100}%"></div>`}
+                    <div class="clip">
+                        ${total === null || total <= 0 ? nothing : html`<div class="fill ${level(total, max)}" style="width: max(${share(total, 0, max) * 100}%, var(--em-radius))"></div>`}
+                    </div>
                     ${peak ? html`<div class="tick" style="left: ${share(top, 0, max) * 100}%"></div>` : nothing}
                 </div>
                 <div class="labels">
@@ -396,7 +412,9 @@ export class ElectricityMeterCard extends LitElement {
                 }
             </div>
             <div class="vbar">
-                ${current === null ? nothing : html`<div class="fill ${level(current, this.fuse)}" style="height: ${share(current, 0, this.fuse) * 100}%"></div>`}
+                <div class="clip">
+                    ${current === null || current <= 0 ? nothing : html`<div class="fill ${level(current, this.fuse)}" style="height: max(${share(current, 0, this.fuse) * 100}%, var(--em-radius))"></div>`}
+                </div>
                 ${currents.length ? html`<div class="tick" style="bottom: ${share(top, 0, this.fuse) * 100}%"></div>` : nothing}
             </div>
             <div class="side">
@@ -430,7 +448,7 @@ export class ElectricityMeterCard extends LitElement {
             class="plot"
             @pointermove=${(event: PointerEvent) => this.tip(event, name, currents, voltages, start, span)}
             @pointerdown=${(event: PointerEvent) => this.tip(event, name, currents, voltages, start, span)}
-            @pointerleave=${this.hideTip}
+            @pointerleave=${(event: PointerEvent) => event.pointerType !== "touch" && this.hideTip()}
             @pointercancel=${this.hideTip}
         >
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -532,6 +550,11 @@ export class ElectricityMeterCard extends LitElement {
         tip.style.left = `${Math.min(cardBox.width - half - 4, Math.max(half + 4, x))}px`;
         tip.style.top = `${box.top - cardBox.top - 6}px`;
     }
+
+    private readonly tapElsewhere = (event: PointerEvent): void => {
+        const plots = [...this.renderRoot.querySelectorAll(".plot")];
+        if (!event.composedPath().some((target) => plots.includes(target as Element))) this.hideTip();
+    };
 
     private readonly hideTip = (): void => {
         for (const part of this.renderRoot.querySelectorAll<HTMLElement>("ha-card > .tip, ha-card > .marker")) part.hidden = true;
@@ -635,10 +658,18 @@ export class ElectricityMeterCard extends LitElement {
                 border-radius: var(--em-radius);
                 background: var(--em-track);
             }
+            /* The track's shape cuts the fill, so it is rounded where it starts. A fill is never shorter than the rounding, or
+               a low reading would draw as a flat line with no rounding to see. The tick stays outside the clip. */
+            .hbar .clip,
+            .vbar .clip {
+                position: absolute;
+                inset: 0;
+                overflow: hidden;
+                border-radius: var(--em-radius);
+            }
             .hbar .fill {
                 position: absolute;
                 inset: 0 auto 0 0;
-                border-radius: var(--em-radius) 0 0 var(--em-radius);
             }
             .hbar .tick {
                 position: absolute;
@@ -728,7 +759,6 @@ export class ElectricityMeterCard extends LitElement {
             .vbar .fill {
                 position: absolute;
                 inset: auto 0 0 0;
-                border-radius: 0 0 var(--em-radius) var(--em-radius);
             }
             .vbar .tick {
                 position: absolute;
