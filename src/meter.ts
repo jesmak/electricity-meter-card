@@ -115,6 +115,40 @@ export function runsOf(periods: Period[], periodMs: number): Period[][] {
     return runs;
 }
 
+/** A point of a chart's line: a moment in milliseconds and the mean, lowest and highest value drawn at it. */
+export interface ChartPoint {
+    at: number;
+    mean: number;
+    min: number;
+    max: number;
+}
+
+/**
+ * The window's periods as points to draw, in runs broken where the recorder has a gap. A period is drawn at its middle,
+ * and one alone between two gaps across its width, as a single point draws nothing. The first run reaches back to the
+ * window's `start` when its first period is the window's first, and the last run on to `now` at the reading now (`live`)
+ * when its last period is the latest the recorder has had time to write, so the line spans the whole chart.
+ */
+export function chartRuns(periods: Period[], periodMs: number, start: number, now: number, live: number | null): ChartPoint[][] {
+    const runs = runsOf(periods, periodMs).map((run) =>
+        run.length > 1
+            ? run.map((p) => ({ at: p.start + periodMs / 2, mean: p.mean, min: p.min, max: p.max }))
+            : [
+                  { at: run[0]!.start, mean: run[0]!.mean, min: run[0]!.min, max: run[0]!.max },
+                  { at: run[0]!.start + periodMs, mean: run[0]!.mean, min: run[0]!.min, max: run[0]!.max },
+              ],
+    );
+    const first = runs[0]?.[0];
+    if (first && periods[0]!.start <= start + periodMs) runs[0]!.unshift({ ...first, at: start });
+    const lastRun = runs[runs.length - 1];
+    const last = periods[periods.length - 1];
+    // The recorder writes a period a few minutes after it ends, so the latest one may end up to two periods ago.
+    if (lastRun && last && live !== null && last.start + periodMs >= now - 2 * periodMs) {
+        lastRun.push({ at: now, mean: live, min: live, max: live });
+    }
+    return runs;
+}
+
 /** Where a value sits on a scale from `low` to `high`, from 0 to 1, held inside it. */
 export function share(value: number, low: number, high: number): number {
     return high > low ? Math.min(1, Math.max(0, (value - low) / (high - low))) : 0;

@@ -794,6 +794,22 @@ function runsOf(periods, periodMs) {
   }
   return runs;
 }
+function chartRuns(periods, periodMs, start, now, live) {
+  const runs = runsOf(periods, periodMs).map(
+    (run) => run.length > 1 ? run.map((p3) => ({ at: p3.start + periodMs / 2, mean: p3.mean, min: p3.min, max: p3.max })) : [
+      { at: run[0].start, mean: run[0].mean, min: run[0].min, max: run[0].max },
+      { at: run[0].start + periodMs, mean: run[0].mean, min: run[0].min, max: run[0].max }
+    ]
+  );
+  const first = runs[0]?.[0];
+  if (first && periods[0].start <= start + periodMs) runs[0].unshift({ ...first, at: start });
+  const lastRun = runs[runs.length - 1];
+  const last = periods[periods.length - 1];
+  if (lastRun && last && live !== null && last.start + periodMs >= now - 2 * periodMs) {
+    lastRun.push({ at: now, mean: live, min: live, max: live });
+  }
+  return runs;
+}
 function share(value, low, high) {
   return high > low ? Math.min(1, Math.max(0, (value - low) / (high - low))) : 0;
 }
@@ -1396,14 +1412,10 @@ var ElectricityMeterCard = class extends i4 {
   chart(phase, name, currents, start, now) {
     const period = periodOf(this.hours).ms;
     const span = now - start;
-    const x2 = (p3) => ((p3.start + period / 2 - start) / span * 100).toFixed(2);
+    const x2 = (p3) => ((p3.at - start) / span * 100).toFixed(2);
     const y3 = (value) => ((1 - share(value, 0, this.fuse)) * 100).toFixed(2);
-    const runs = runsOf(currents, period).map(
-      (run) => run.length > 1 ? run : [
-        { ...run[0], start: run[0].start - period / 2 },
-        { ...run[0], start: run[0].start + period / 2 }
-      ]
-    );
+    const live = phase.current ? reading(this.hass.states[phase.current], "current") : null;
+    const runs = chartRuns(currents, period, start, now, live);
     const step2 = gridStep(this.fuse);
     const lines = [];
     for (let amps = step2; amps < this.fuse; amps += step2)
@@ -1433,15 +1445,11 @@ var ElectricityMeterCard = class extends i4 {
     const max = maxPower(this.config.phases.length, this.fuse, this.nominal);
     const period = periodOf(this.hours).ms;
     const span = now - start;
-    const x2 = (p3) => ((p3.start + period / 2 - start) / span * 100).toFixed(2);
+    const x2 = (p3) => ((p3.at - start) / span * 100).toFixed(2);
     const y3 = (value) => ((1 - share(value, 0, max)) * 100).toFixed(2);
-    const runs = runsOf(periods, period).map(
-      (run) => run.length > 1 ? run : [
-        { ...run[0], start: run[0].start - period / 2 },
-        { ...run[0], start: run[0].start + period / 2 }
-      ]
-    );
-    const top = Math.max(peakOf(periods)?.max ?? 0, reading(this.hass.states[this.totalPower], "power") ?? 0);
+    const live = reading(this.hass.states[this.totalPower], "power");
+    const runs = chartRuns(periods, period, start, now, live);
+    const top = Math.max(peakOf(periods)?.max ?? 0, live ?? 0);
     const chart = { name: this.text("common.total"), periods, unit: "kW", digits: 2, max, voltages: [] };
     return b2`<div
             class="plot total-plot"
@@ -1648,7 +1656,8 @@ var ElectricityMeterCard = class extends i4 {
             /* The track's shape cuts the fill, so it is rounded where it starts. A fill is never shorter than the rounding, or
                a low reading would draw as a flat line with no rounding to see. The tick stays outside the clip. */
             .hbar .clip,
-            .vbar .clip {
+            .vbar .clip,
+            .chip .clip {
                 position: absolute;
                 inset: 0;
                 overflow: hidden;

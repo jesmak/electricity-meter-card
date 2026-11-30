@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { HassEntity } from "../src/hass";
-import { level, maxPower, peakOf, periodOf, periodsOf, rangeOf, reading, runsOf, share, voltageLevel } from "../src/meter";
+import { chartRuns, level, maxPower, peakOf, periodOf, periodsOf, rangeOf, reading, runsOf, share, voltageLevel } from "../src/meter";
 
 const state = (value: string, unit?: string): HassEntity => ({
     entity_id: "sensor.test",
@@ -131,5 +131,29 @@ describe("share", () => {
         expect(share(30, 0, 25)).toBe(1);
         expect(share(-1, 0, 25)).toBe(0);
         expect(share(1, 5, 5)).toBe(0);
+    });
+});
+
+describe("chartRuns", () => {
+    const at = (start: number, mean = 1) => ({ start, mean, min: mean, max: mean });
+
+    it("draws each period at its middle, from the window's start to now at the reading now", () => {
+        const runs = chartRuns([at(0), at(5), at(10)], 5, 0, 16, 7);
+        expect(runs.map((run) => run.map((p) => p.at))).toEqual([[0, 2.5, 7.5, 12.5, 16]]);
+        expect(runs[0]!.at(-1)).toEqual({ at: 16, mean: 7, min: 7, max: 7 });
+    });
+
+    it("leaves the edges alone where the recorder has no data near them", () => {
+        const runs = chartRuns([at(20), at(25)], 5, 0, 60, 7);
+        expect(runs.map((run) => run.map((p) => p.at))).toEqual([[22.5, 27.5]]);
+    });
+
+    it("doesn't reach to now without a reading now", () => {
+        expect(chartRuns([at(0), at(5)], 5, 0, 12, null)[0]!.map((p) => p.at)).toEqual([0, 2.5, 7.5]);
+    });
+
+    it("draws a lone period across its own width", () => {
+        const runs = chartRuns([at(0), at(5), at(30)], 5, 0, 60, null);
+        expect(runs[1]!.map((p) => p.at)).toEqual([30, 35]);
     });
 });

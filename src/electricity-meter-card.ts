@@ -26,11 +26,11 @@ import {
     periodsOf,
     rangeOf,
     reading,
-    runsOf,
+    chartRuns,
     share,
     voltageLevel,
 } from "./meter";
-import type { Level, Period } from "./meter";
+import type { ChartPoint, Level, Period } from "./meter";
 import { ROW_GAP_PX, ROW_PX, drawnScale, fillLimit, filledHeight, filledStyle, heldSpare, spareRoom, validRowStep } from "./rows";
 import { gridMinRows, validHeight } from "./height";
 import type { ElectricityMeterCardConfig, PhaseConfig } from "./types";
@@ -484,17 +484,10 @@ export class ElectricityMeterCard extends LitElement {
     private chart(phase: PhaseConfig, name: string, currents: Period[], start: number, now: number): TemplateResult {
         const period = periodOf(this.hours).ms;
         const span = now - start;
-        const x = (p: Period) => (((p.start + period / 2 - start) / span) * 100).toFixed(2);
+        const x = (p: ChartPoint) => (((p.at - start) / span) * 100).toFixed(2);
         const y = (value: number) => ((1 - share(value, 0, this.fuse)) * 100).toFixed(2);
-        // A period alone between two gaps is drawn across its own width, as a single point would draw nothing.
-        const runs = runsOf(currents, period).map((run) =>
-            run.length > 1
-                ? run
-                : [
-                      { ...run[0]!, start: run[0]!.start - period / 2 },
-                      { ...run[0]!, start: run[0]!.start + period / 2 },
-                  ],
-        );
+        const live = phase.current ? reading(this.hass!.states[phase.current], "current") : null;
+        const runs = chartRuns(currents, period, start, now, live);
         const step = gridStep(this.fuse);
         const lines = [];
         for (let amps = step; amps < this.fuse; amps += step)
@@ -533,17 +526,11 @@ export class ElectricityMeterCard extends LitElement {
         const max = maxPower(this.config!.phases.length, this.fuse, this.nominal);
         const period = periodOf(this.hours).ms;
         const span = now - start;
-        const x = (p: Period) => (((p.start + period / 2 - start) / span) * 100).toFixed(2);
+        const x = (p: ChartPoint) => (((p.at - start) / span) * 100).toFixed(2);
         const y = (value: number) => ((1 - share(value, 0, max)) * 100).toFixed(2);
-        const runs = runsOf(periods, period).map((run) =>
-            run.length > 1
-                ? run
-                : [
-                      { ...run[0]!, start: run[0]!.start - period / 2 },
-                      { ...run[0]!, start: run[0]!.start + period / 2 },
-                  ],
-        );
-        const top = Math.max(peakOf(periods)?.max ?? 0, reading(this.hass!.states[this.totalPower!], "power") ?? 0);
+        const live = reading(this.hass!.states[this.totalPower!], "power");
+        const runs = chartRuns(periods, period, start, now, live);
+        const top = Math.max(peakOf(periods)?.max ?? 0, live ?? 0);
         const chart: TipChart = { name: this.text("common.total"), periods, unit: "kW", digits: 2, max, voltages: [] };
         return html`<div
             class="plot total-plot"
@@ -778,7 +765,8 @@ export class ElectricityMeterCard extends LitElement {
             /* The track's shape cuts the fill, so it is rounded where it starts. A fill is never shorter than the rounding, or
                a low reading would draw as a flat line with no rounding to see. The tick stays outside the clip. */
             .hbar .clip,
-            .vbar .clip {
+            .vbar .clip,
+            .chip .clip {
                 position: absolute;
                 inset: 0;
                 overflow: hidden;
