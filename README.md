@@ -1,0 +1,202 @@
+# Electricity meter card
+
+Home Assistant dashboard card for an electricity meter's phases, with each phase's current against the main fuse, its
+voltage within the allowed band and its power, now and over the last hours.
+
+[![GitHub Release][releases-shield]][releases] [![GitHub Release Date][release-date-shield]][releases] [![Downloads][downloads-shield]][releases] [![Marketplace][marketplace-shield]][marketplace] [![License][license-shield]](LICENSE)
+
+<p>
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/three-phase-light.png#gh-light-mode-only" width="400" alt="A three-phase meter at 9.19 kW of 17.3 kW, each phase with its current, power and the day's maximum, a bar against the 25 A fuse, a chart of its last 24 hours with the evening's sauna on all three phases, and its voltage within the allowed band, L2 amber at 16.2 A">
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/three-phase-dark.png#gh-dark-mode-only" width="400" alt="A three-phase meter at 9.19 kW of 17.3 kW, each phase with its current, power and the day's maximum, a bar against the 25 A fuse, a chart of its last 24 hours with the evening's sauna on all three phases, and its voltage within the allowed band, L2 amber at 16.2 A">
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/single-phase-light.png#gh-light-mode-only" width="400" alt="A cabin's single phase on a 16 A fuse at 5.4 A, a heater cycling through the night in its chart">
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/single-phase-dark.png#gh-dark-mode-only" width="400" alt="A cabin's single phase on a 16 A fuse at 5.4 A, a heater cycling through the night in its chart">
+</p>
+
+## What is it?
+
+A card for the meter where the grid comes into the house, read by a P1 or HAN port reader, a clamp meter or anything
+else that gives each phase's current. It answers how close each phase is to its fuse right now, how close it has come
+today, whether the voltage stays where it should, and what the day has looked like.
+
+Each phase shows its current now with a bar against the fuse, its power, and the window's maximum as a tick on the bar.
+Beside them a chart of the current over the window, each period's mean as a line and its lowest and highest value as a
+band around it, and under the chart the voltage's range over the window within the allowed band, with the voltage now
+on it. Above the phases, the total power against what the fuse allows on all of them, with its maximum.
+
+It reads only Home Assistant's own data, the sensors' states and the recorder's statistics. One to three phases, of
+any meter.
+
+## Installation
+
+### With the Marketplace
+
+1. Open Settings › Marketplace, choose Add from link and paste `https://github.com/jesmak/electricity-meter-card`
+2. Open Electricity meter card in the Marketplace and choose Install
+3. Refresh your browser
+
+### Manual
+
+1. Take `dist/electricity-meter-card.js` from the source code of the [latest release][releases] and copy it to the
+   `config/www` folder of your Home Assistant installation
+2. In Home Assistant settings, open dashboards, click the three dots at the top right and open resources
+3. Add a new resource with the path `/local/electricity-meter-card.js` and type JavaScript
+4. Refresh your browser
+
+## Options
+
+Every option can be set in the card's visual editor.
+
+| Name              | Type    | Description                                                                                     | Default                  |
+| ----------------- | ------- | ----------------------------------------------------------------------------------------------- | ------------------------ |
+| `phases`          | list    | One to three phases, each with the options below                                                | required                 |
+| `title`           | string  | The card's title                                                                                | Grid, translated         |
+| `icon`            | string  | The icon beside the title                                                                       | `mdi:transmission-tower` |
+| `power`           | entity  | The meter's total power. With one phase, that phase's power stands in for it                    |                          |
+| `fuse`            | number  | The main fuse per phase, in amperes. The current bars and charts are scaled to it               | 25                       |
+| `nominal_voltage` | number  | The grid's nominal voltage. The allowed band is 10 % either side of it                          | 230                      |
+| `hours_to_show`   | number  | How many hours back the charts, the voltage range and the maximums reach                        | 24                       |
+| `show_range`      | boolean | Draws each period's lowest and highest current as a band around its mean                        | true                     |
+| `row_step`        | string  | How the card rounds its height on automatic rows in a sections view, `full` rows or `half` rows | `full`                   |
+
+Each phase:
+
+| Name      | Type   | Description                                               | Default       |
+| --------- | ------ | --------------------------------------------------------- | ------------- |
+| `current` | entity | The phase's current                                       | required      |
+| `voltage` | entity | The phase's voltage, for the voltage band under its chart |               |
+| `power`   | entity | The phase's power, shown under its current                |               |
+| `name`    | string | The phase's name                                          | L1, L2 and L3 |
+
+## What it shows
+
+The header shows the total power now, from `power`, or with no `power` the phases' power added up when every phase has
+one. Its bar runs to what the fuse allows on all the phases together, phases × fuse × nominal voltage, 17.3 kW for three
+phases on 25 A at 230 V. With a total power sensor, `power` or a single phase's own, the tick and the line under the bar
+give the window's maximum of the total and when it was. The phases' power added up has no history of its own, so then
+they are left out.
+
+Each phase shows its name, its current now, its power, and the window's maximum current. The bar beside them is as tall
+as the chart and runs from 0 to the fuse, its tick at the maximum. The chart has the same scale, its grid every 5 A, or
+every 10 A over a 40 A fuse. Hover over it or touch it for the period's mean, its range and its voltage. The hours of
+the window are under the last phase's chart.
+
+The voltage band runs 13 % either side of nominal. The red marks are the allowed limits, 10 % either side (207 V and
+253 V at 230 V, as EN 50160 allows), the middle mark is nominal, the bar is the window's range and the marker in the
+theme's text colour the voltage now.
+
+### Colours
+
+A phase's current and its bar are green below 60 % of the fuse, amber up to 80 % and red above, and the total's bar the
+same against its maximum. The voltage now is amber within 2 % of either limit and red outside them. Each phase's chart
+has a colour of its own. The colours come from the theme's success, warning and error colours, and the phases' from
+`--em-phase-1`, `--em-phase-2` and `--em-phase-3`, which a theme can set.
+
+### History
+
+Up to 48 hours the charts and the maximums use the recorder's 5-minute statistics, so a short peak shows. Beyond that
+they use its hourly statistics. The card fetches them again every 5 to 6 minutes, or every 15 to 16 with hourly ones. A sensor the
+recorder has no statistics for shows its reading now and an empty chart.
+
+## Sizes
+
+The card takes a whole section, and its layout follows the card's width. Under 380 pixels the gaps and the large
+numbers shrink so the charts keep their room. Its height depends on its configuration alone, and the card is never
+lower than what its phases need, three to seven rows in a sections view.
+
+On automatic rows in a sections view the card takes whole rows, so the cards under it stay on the rows, or with
+`row_step: half` half rows. Each chart first grows to the height of its phase's numbers, and the room left over is then
+shared between the charts.
+
+## Examples
+
+### A three-phase P1 reader
+
+```yaml
+type: custom:electricity-meter-card
+power: sensor.p1_meter_power
+phases:
+  - current: sensor.p1_meter_current_l1
+    voltage: sensor.p1_meter_voltage_l1
+    power: sensor.p1_meter_power_l1
+  - current: sensor.p1_meter_current_l2
+    voltage: sensor.p1_meter_voltage_l2
+    power: sensor.p1_meter_power_l2
+  - current: sensor.p1_meter_current_l3
+    voltage: sensor.p1_meter_voltage_l3
+    power: sensor.p1_meter_power_l3
+```
+
+### A single phase on a 16 A fuse
+
+```yaml
+type: custom:electricity-meter-card
+title: Cabin
+fuse: 16
+phases:
+  - current: sensor.cabin_current
+    voltage: sensor.cabin_voltage
+    power: sensor.cabin_power
+    name: Mains
+```
+
+### A 120 V grid over the last 12 hours
+
+```yaml
+type: custom:electricity-meter-card
+nominal_voltage: 120
+fuse: 100
+hours_to_show: 12
+phases:
+  - current: sensor.panel_current_a
+    name: Leg A
+  - current: sensor.panel_current_b
+    name: Leg B
+```
+
+## Translating
+
+The card's texts are in `src/localize/languages/`, one JSON file per language, named by its language code. English
+and Finnish are there. To add a language, copy `en.json`, translate its texts and open a pull request. A file may name
+a region, such as `pt-br.json`. It is used for `pt-BR`, falling back to a file for the language alone (`pt.json`), and
+then to English.
+
+## Development
+
+Requires Node 22.13 or newer.
+
+```
+npm install
+npm run check
+```
+
+`npm run check` typechecks, lints, checks formatting, runs the tests and builds `dist/electricity-meter-card.js`, which
+is the file the Marketplace installs and is committed to the repository.
+
+| Path                            | What it contains                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| `src/electricity-meter-card.ts` | The card itself                                                                    |
+| `src/editor.ts`                 | The visual editor                                                                  |
+| `src/meter.ts`                  | Readings in the card's units, how loaded a phase is, and the statistics as periods |
+| `src/height.ts`                 | The height a card is held to, shared with the author's other cards                 |
+| `src/rows.ts`                   | Rounding to the rows of a sections view, shared with the author's other cards      |
+| `src/localize/languages/`       | The card's texts, one JSON file per language                                       |
+| `docs/screenshots.json`         | The made-up data the README's screenshots are taken from                           |
+| `tests/`                        | Tests, run with vitest                                                             |
+
+## Support
+
+Hey dude! Help me out for a couple of :beers: or a :coffee:!
+
+[![coffee](https://www.buymeacoffee.com/assets/img/custom_images/black_img.png)](https://www.buymeacoffee.com/jesmak)
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+[releases-shield]: https://img.shields.io/github/release/jesmak/electricity-meter-card.svg?style=for-the-badge
+[release-date-shield]: https://img.shields.io/github/release-date/jesmak/electricity-meter-card?style=for-the-badge
+[releases]: https://github.com/jesmak/electricity-meter-card/releases
+[downloads-shield]: https://img.shields.io/github/downloads/jesmak/electricity-meter-card/total.svg?style=for-the-badge
+[marketplace-shield]: https://img.shields.io/badge/Marketplace-Custom-orange.svg?style=for-the-badge
+[marketplace]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=jesmak&repository=electricity-meter-card&category=plugin
+[license-shield]: https://img.shields.io/github/license/jesmak/electricity-meter-card.svg?style=for-the-badge

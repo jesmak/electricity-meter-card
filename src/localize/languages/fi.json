@@ -1,0 +1,42 @@
+{
+    "common": {
+        "name": "Sähkömittarikortti",
+        "description": "Sähkömittarin vaiheet. Virta pääsulaketta vasten, jännite sallitulla välillä ja teho, nyt ja viime tunteina.",
+        "title": "Sähköverkko",
+        "invalid_configuration": "Virheelliset asetukset. Anna yhdestä kolmeen vaihetta, kullekin virta-anturi.",
+        "invalid_row_step": "Virheellinen row_step. Käytä arvoa full tai half.",
+        "peak_total": "maks. {power} klo {time}",
+        "peak_phase": "maks. {current}",
+        "voltage_now": "{voltage} nyt",
+        "voltage_range": "{hours} h: {min}–{max}",
+        "tip_mean": "{value} keskimäärin",
+        "tip_range": "vaihteluväli {min}–{max}",
+        "no_data": "Ei lukemaa"
+    },
+    "editor": {
+        "title": "Otsikko",
+        "icon": "Kuvake",
+        "phase_count": "Vaiheet",
+        "phase_count_1": "Yksi vaihe",
+        "phase_count_2": "Kaksi vaihetta",
+        "phase_count_3": "Kolme vaihetta",
+        "phase": "Vaihe {number}",
+        "current": "Virta",
+        "voltage": "Jännite",
+        "power": "Teho",
+        "name": "Nimi",
+        "total_power": "Kokonaisteho",
+        "total_power_helper": "Mittarin kokonaisteho. Yksivaiheisella vaiheen teho käy siitä.",
+        "fuse": "Pääsulake",
+        "fuse_helper": "Vaihetta kohden. Virtapalkit ja kaaviot skaalautuvat sen mukaan.",
+        "nominal_voltage": "Nimellisjännite",
+        "nominal_voltage_helper": "Sallittu jänniteväli on 10 % sen kummallakin puolella, kuten EN 50160 sallii",
+        "hours_to_show": "Näytettävät tunnit",
+        "hours_to_show_helper": "Kuinka kauas taaksepäin kaaviot, jänniteväli ja maksimit ulottuvat",
+        "show_range": "Näytä jakson vaihteluväli keskiarvon ympärillä",
+        "layout_section": "Asettelu",
+        "row_step": "Korkeus automaattisilla riveillä",
+        "row_step_full": "Kokonaiset rivit",
+        "row_step_half": "Puolikkaat rivit"
+    }
+}

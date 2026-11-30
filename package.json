@@ -1,0 +1,47 @@
+{
+    "name": "electricity-meter-card",
+    "version": "1.0.0",
+    "description": "Home Assistant dashboard card for an electricity meter's phases: current against the main fuse, voltage against its band and power, now and over the last hours",
+    "keywords": [
+        "home-assistant",
+        "homeassistant",
+        "hass",
+        "lovelace",
+        "custom-cards",
+        "electricity",
+        "power",
+        "three-phase",
+        "p1"
+    ],
+    "type": "module",
+    "private": true,
+    "license": "MIT",
+    "repository": "git@github.com:jesmak/electricity-meter-card.git",
+    "engines": {
+        "node": ">=22.13"
+    },
+    "scripts": {
+        "build": "node scripts/build.mjs",
+        "typecheck": "tsc",
+        "lint": "eslint .",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build"
+    },
+    "dependencies": {
+        "lit": "^3.3.3"
+    },
+    "devDependencies": {
+        "@eslint/compat": "^2.1.1",
+        "@eslint/js": "^10.0.1",
+        "esbuild": "^0.28.2",
+        "eslint": "^10.16.0",
+        "happy-dom": "^21.0.4",
+        "prettier": "^3.10.1",
+        "typescript": "~6.0.3",
+        "typescript-eslint": "^8.74.0",
+        "vitest": "^5.1.2"
+    }
+}

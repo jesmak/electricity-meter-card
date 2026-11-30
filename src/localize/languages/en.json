@@ -1,0 +1,42 @@
+{
+    "common": {
+        "name": "Electricity meter card",
+        "description": "An electricity meter's phases. Current against the main fuse, voltage within its band and power, now and over the last hours.",
+        "title": "Grid",
+        "invalid_configuration": "Invalid configuration. Give one to three phases, each with its current sensor.",
+        "invalid_row_step": "Invalid row_step. Use full or half.",
+        "peak_total": "max {power} at {time}",
+        "peak_phase": "max {current}",
+        "voltage_now": "{voltage} now",
+        "voltage_range": "{hours} h: {min}–{max}",
+        "tip_mean": "{value} on average",
+        "tip_range": "range {min}–{max}",
+        "no_data": "No reading"
+    },
+    "editor": {
+        "title": "Title",
+        "icon": "Icon",
+        "phase_count": "Phases",
+        "phase_count_1": "One phase",
+        "phase_count_2": "Two phases",
+        "phase_count_3": "Three phases",
+        "phase": "Phase {number}",
+        "current": "Current",
+        "voltage": "Voltage",
+        "power": "Power",
+        "name": "Name",
+        "total_power": "Total power",
+        "total_power_helper": "The meter's total. With one phase, that phase's power stands in for it.",
+        "fuse": "Main fuse",
+        "fuse_helper": "Per phase. The current bars and charts are scaled to it.",
+        "nominal_voltage": "Nominal voltage",
+        "nominal_voltage_helper": "The voltage band is 10 % either side of it, as EN 50160 allows",
+        "hours_to_show": "Hours to show",
+        "hours_to_show_helper": "How far back the charts, the voltage range and the maximums reach",
+        "show_range": "Show each period's range around its mean",
+        "layout_section": "Layout",
+        "row_step": "Height on automatic rows",
+        "row_step_full": "Whole rows",
+        "row_step_half": "Half rows"
+    }
+}
