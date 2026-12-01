@@ -29,15 +29,15 @@ describe("chartGrowth", () => {
 
 describe("heldHeight", () => {
     it("is the rows set in a sections view's layout tab", () => {
-        expect(heldHeight({ grid_options: { rows: 3 } }, "grid")).toBe(184);
-        expect(heldHeight({ layout_options: { grid_rows: 7 } }, "grid")).toBe(440);
+        expect(heldHeight({ grid_options: { rows: 3 } }, "grid")).toEqual({ px: 184, upTo: false });
+        expect(heldHeight({ layout_options: { grid_rows: 7 } }, "grid")).toEqual({ px: 440, upTo: false });
         expect(heldHeight({ grid_options: { rows: "auto" } }, "grid")).toBeUndefined();
     });
 
     it("is the height or the most height set in YAML outside a sections view", () => {
-        expect(heldHeight({ height_mode: "fixed", height: 171 }, undefined)).toBe(171);
-        expect(heldHeight({ height: 171 }, undefined)).toBe(171);
-        expect(heldHeight({ height_mode: "max", max_height: 200 }, undefined)).toBe(200);
+        expect(heldHeight({ height_mode: "fixed", height: 171 }, undefined)).toEqual({ px: 171, upTo: false });
+        expect(heldHeight({ height: 171 }, undefined)).toEqual({ px: 171, upTo: false });
+        expect(heldHeight({ height_mode: "max", max_height: 200 }, undefined)).toEqual({ px: 200, upTo: true });
     });
 
     it("is nothing on automatic height, or with rows outside a sections view", () => {

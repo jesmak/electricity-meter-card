@@ -1058,10 +1058,10 @@ ElectricityMeterCardEditor = __decorateClass([
 // src/layout.ts
 function heldHeight(config, layout) {
   const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout === "grid" && typeof rows === "number") return rows * ROW_PX - ROW_GAP_PX;
+  if (layout === "grid" && typeof rows === "number") return { px: rows * ROW_PX - ROW_GAP_PX, upTo: false };
   const mode = heightMode(config);
-  if (mode === "fixed" && config.height) return config.height;
-  if (mode === "max" && config.max_height) return config.max_height;
+  if (mode === "fixed" && config.height) return { px: config.height, upTo: false };
+  if (mode === "max" && config.max_height) return { px: config.max_height, upTo: true };
   return void 0;
 }
 function chartGrowth(toNumbers, spare) {
@@ -1153,8 +1153,17 @@ var ElectricityMeterCard = class extends i4 {
    * hair over 440 in floating point, which its ceil also takes for a row more.
    */
   getCardSize() {
+    return (this.drawnHeight() - 1) / 50;
+  }
+  /**
+   * The height the card is drawn at: held, its own height, never lower than its layout needs, or growing up to a limit, its
+   * content's up to that limit.
+   */
+  drawnHeight() {
     const held = heldHeight(this.config ?? {}, this.layout);
-    return ((held ?? (this.filled || filledHeight(this.fullHeight(), this.config ?? {}))) - 1) / 50;
+    if (this.compact) return held.upTo ? this.compactHeight() : Math.max(held.px, this.compactHeight());
+    const content = this.filled || filledHeight(this.fullHeight(), this.config ?? {});
+    return held && !held.upTo ? held.px : Math.min(content, held?.px ?? Infinity);
   }
   getGridOptions() {
     return { columns: 12, min_columns: 12, rows: "auto", min_rows: gridMinRows(this.compactHeight()) };
@@ -1162,7 +1171,7 @@ var ElectricityMeterCard = class extends i4 {
   /** Whether the card is held lower than its full layout needs, so it shows its compact layout. */
   get compact() {
     const held = heldHeight(this.config ?? {}, this.layout);
-    return held !== void 0 && held < this.fullHeight();
+    return held !== void 0 && held.px < this.fullHeight();
   }
   /** The height the layout shown needs, from the configuration alone. */
   minimumHeight() {
@@ -1224,7 +1233,8 @@ var ElectricityMeterCard = class extends i4 {
   /** The sensors whose statistics the card shows, comma-separated. */
   get statisticIds() {
     const phases = this.config?.phases ?? [];
-    return [...phases.flatMap((p3) => [p3.current, p3.voltage]), this.totalPower].filter(Boolean).join(",");
+    const voltage = (p3) => this.compact ? void 0 : p3.voltage;
+    return [...phases.flatMap((p3) => [p3.current, voltage(p3)]), this.totalPower].filter(Boolean).join(",");
   }
   /** What the statistics are fetched for: the sensors and the window. */
   get fetchKey() {
@@ -1319,11 +1329,11 @@ var ElectricityMeterCard = class extends i4 {
     if (grow !== this.grow) this.grow = grow;
   }
   cardStyle() {
-    if (this.compact) return `height: ${Math.max(heldHeight(this.config, this.layout), this.compactHeight())}px`;
+    const held = heldHeight(this.config, this.layout);
+    if (this.compact) return held.upTo ? `max-height: ${held.px}px` : `height: ${this.drawnHeight()}px`;
     const style = filledStyle(this.config, this.layout, this.minimumHeight(), this.filled);
-    const rows = this.config.grid_options?.rows;
-    const held = this.layout === "grid" && typeof rows === "number" ? `min-height: ${rows * ROW_PX - ROW_GAP_PX}px` : "";
-    return [style, held].filter(Boolean).join("; ");
+    const rows = this.layout === "grid" && held && !held.upTo ? `min-height: ${held.px}px` : "";
+    return [style, rows].filter(Boolean).join("; ");
   }
   render() {
     if (!this.config || !this.hass) return A;

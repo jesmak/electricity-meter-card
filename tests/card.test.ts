@@ -36,6 +36,12 @@ describe("setConfig", () => {
         }
     });
 
+    it("refuses a height mode it doesn't know, or a height that isn't a positive number of pixels", () => {
+        for (const bad of [{ height_mode: "tall" }, { height: -1 }, { height: "171" }, { max_height: 0 }]) {
+            expect(() => card({ type: "custom:electricity-meter-card", phases: [phase(1)], ...bad }), JSON.stringify(bad)).toThrow();
+        }
+    });
+
     it("refuses a row step it doesn't know", () => {
         expect(() => card({ type: "custom:electricity-meter-card", phases: [phase(1)], row_step: "quarter" })).toThrow();
     });
@@ -52,6 +58,24 @@ describe("getCardSize", () => {
     it("gives the layout editor the rows the full layout fills, not a row more", () => {
         expect(gridRows(card({ type: "custom:electricity-meter-card", phases: [phase(1)] }).getCardSize())).toBe(3);
         expect(gridRows(card({ type: "custom:electricity-meter-card", phases: full }).getCardSize())).toBe(7);
+    });
+
+    it("gives the height the card is held to, by rows or a fixed height", () => {
+        const rows = card({ type: "custom:electricity-meter-card", phases: full, grid_options: { rows: 7 } });
+        rows.layout = "grid";
+        expect(gridRows(rows.getCardSize())).toBe(7);
+        expect(
+            gridRows(card({ type: "custom:electricity-meter-card", phases: full, height_mode: "fixed", height: 440 }).getCardSize()),
+        ).toBe(7);
+        expect(
+            gridRows(card({ type: "custom:electricity-meter-card", phases: full, height_mode: "fixed", height: 171 }).getCardSize()),
+        ).toBe(3);
+    });
+
+    it("gives the content's height when the card only grows up to a limit above it", () => {
+        expect(
+            gridRows(card({ type: "custom:electricity-meter-card", phases: full, height_mode: "max", max_height: 600 }).getCardSize()),
+        ).toBe(7);
     });
 });
 
@@ -81,9 +105,5 @@ describe("the compact layout", () => {
         const held = card({ type: "custom:electricity-meter-card", phases: full, grid_options: { rows: 7 } });
         held.layout = "grid";
         expect(compact(held)).toBe(false);
-    });
-
-    it("refuses a height mode it doesn't know", () => {
-        expect(() => card({ type: "custom:electricity-meter-card", phases: [phase(1)], height_mode: "tall" })).toThrow();
     });
 });

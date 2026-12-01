@@ -95,9 +95,10 @@ theme's text colour the voltage now.
 When the card is held lower than its full layout needs, by rows set in a sections view's layout tab or by `height` or
 `max_height`, it shows a compact layout instead. The header and the total's bar stay, then a chart of the total power
 over the window, scaled to what the fuse allows, and each phase as a chip with its name and current. The chip's
-background fills from the left to the current's share of the fuse, in the same colours as the bars, and the window's
-maximum current is marked by notches at its edges. The chart takes whatever room the card is held to beyond the rest,
-and has the same popup. It needs a total power sensor, and without one the card is the header and the chips. On
+background fills from the left to the current's share of the fuse, in a faint version of the bars' colours so the
+current stays readable on it, and the window's maximum current is marked by notches at its edges. The chart takes
+whatever room the card is held to beyond the rest, and has the same popup. It needs a total power sensor, and without
+one the card is the header and the chips. With `max_height` the compact card is only as high as its content. On
 automatic height the card is always full.
 
 ### Colours

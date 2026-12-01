@@ -31,7 +31,7 @@ import {
     voltageLevel,
 } from "./meter";
 import type { ChartPoint, Level, Period } from "./meter";
-import { ROW_GAP_PX, ROW_PX, drawnScale, fillLimit, filledHeight, filledStyle, heldSpare, spareRoom, validRowStep } from "./rows";
+import { drawnScale, fillLimit, filledHeight, filledStyle, heldSpare, spareRoom, validRowStep } from "./rows";
 import { gridMinRows, validHeight } from "./height";
 import type { ElectricityMeterCardConfig, PhaseConfig } from "./types";
 
@@ -173,8 +173,18 @@ export class ElectricityMeterCard extends LitElement {
      * hair over 440 in floating point, which its ceil also takes for a row more.
      */
     public getCardSize(): number {
+        return (this.drawnHeight() - 1) / 50;
+    }
+
+    /**
+     * The height the card is drawn at: held, its own height, never lower than its layout needs, or growing up to a limit, its
+     * content's up to that limit.
+     */
+    private drawnHeight(): number {
         const held = heldHeight(this.config ?? {}, this.layout);
-        return ((held ?? (this.filled || filledHeight(this.fullHeight(), this.config ?? {}))) - 1) / 50;
+        if (this.compact) return held!.upTo ? this.compactHeight() : Math.max(held!.px, this.compactHeight());
+        const content = this.filled || filledHeight(this.fullHeight(), this.config ?? {});
+        return held && !held.upTo ? held.px : Math.min(content, held?.px ?? Infinity);
     }
 
     public getGridOptions(): Record<string, unknown> {
@@ -186,7 +196,7 @@ export class ElectricityMeterCard extends LitElement {
     /** Whether the card is held lower than its full layout needs, so it shows its compact layout. */
     private get compact(): boolean {
         const held = heldHeight(this.config ?? {}, this.layout);
-        return held !== undefined && held < this.fullHeight();
+        return held !== undefined && held.px < this.fullHeight();
     }
 
     /** The height the layout shown needs, from the configuration alone. */
@@ -262,7 +272,9 @@ export class ElectricityMeterCard extends LitElement {
     /** The sensors whose statistics the card shows, comma-separated. */
     private get statisticIds(): string {
         const phases = this.config?.phases ?? [];
-        return [...phases.flatMap((p) => [p.current, p.voltage]), this.totalPower].filter(Boolean).join(",");
+        // The compact layout draws no voltage.
+        const voltage = (p: PhaseConfig) => (this.compact ? undefined : p.voltage);
+        return [...phases.flatMap((p) => [p.current, voltage(p)]), this.totalPower].filter(Boolean).join(",");
     }
 
     /** What the statistics are fetched for: the sensors and the window. */
@@ -369,13 +381,15 @@ export class ElectricityMeterCard extends LitElement {
     }
 
     private cardStyle(): string {
-        if (this.compact) return `height: ${Math.max(heldHeight(this.config!, this.layout)!, this.compactHeight())}px`;
+        const held = heldHeight(this.config!, this.layout);
+        // Growing up to a limit, the compact layout is only as high as its content, as a card held there would leave room
+        // under the chips when there is no chart to take it.
+        if (this.compact) return held!.upTo ? `max-height: ${held!.px}px` : `height: ${this.drawnHeight()}px`;
         const style = filledStyle(this.config!, this.layout, this.minimumHeight(), this.filled);
         // Held to rows set in the layout tab, the card is also held to their height itself, as the layout editor's preview
         // gives its `height: 100%` no height to fill.
-        const rows = this.config!.grid_options?.rows;
-        const held = this.layout === "grid" && typeof rows === "number" ? `min-height: ${rows * ROW_PX - ROW_GAP_PX}px` : "";
-        return [style, held].filter(Boolean).join("; ");
+        const rows = this.layout === "grid" && held && !held.upTo ? `min-height: ${held.px}px` : "";
+        return [style, rows].filter(Boolean).join("; ");
     }
 
     protected render(): TemplateResult | typeof nothing {
