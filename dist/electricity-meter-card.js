@@ -1374,7 +1374,7 @@ var ElectricityMeterCard = class extends i4 {
                     <div class="clip">
                         <div class="fill ${total === null ? "" : level(total, max)}" style="width: ${this.fillSize(total, max)}"></div>
                     </div>
-                    ${peak ? b2`<div class="tick" style="left: ${share(top, 0, max) * 100}%"></div>` : A}
+                    ${peak ? b2`<div class="tick" style="left: ${this.fillSize(top, max)}"></div>` : A}
                 </div>
                 ${compact ? A : b2`<div class="labels">
                               <span>
@@ -1411,7 +1411,7 @@ var ElectricityMeterCard = class extends i4 {
                         style="height: ${this.fillSize(current, this.fuse)}"
                     ></div>
                 </div>
-                ${currents.length ? b2`<div class="tick" style="bottom: ${share(top, 0, this.fuse) * 100}%"></div>` : A}
+                ${currents.length ? b2`<div class="tick" style="bottom: ${this.fillSize(top, this.fuse)}"></div>` : A}
             </div>
             <div class="side">
                 ${this.chart(phase, name, currents, start, now)} ${last ? this.axis(start, now) : A}
@@ -1488,7 +1488,7 @@ var ElectricityMeterCard = class extends i4 {
             <div class="clip">
                 <div class="fill ${loaded}" style="width: ${this.fillSize(current, this.fuse)}"></div>
             </div>
-            ${currents.length ? b2`<div class="tick" style="left: ${share(top, 0, this.fuse) * 100}%"></div>` : A}
+            ${currents.length ? b2`<div class="tick" style="left: ${this.fillSize(top, this.fuse)}"></div>` : A}
             <div class="chip-text">
                 <span class="name">${phase.name || `L${index + 1}`}</span>
                 <span class="current">${current === null ? "\u2013" : `${this.number(current, 1)} A`}</span>
@@ -1572,8 +1572,9 @@ var ElectricityMeterCard = class extends i4 {
     tip.style.top = `${box.top - cardBox.top - 6}px`;
   }
   /**
-   * A fill's size on its bar: its share of the bar, never shorter than the rounding, or nothing at all with no reading or
-   * none drawn. The fill is always there, so a change from nothing slides like any other.
+   * A fill's size on its bar, or its maximum tick's place: its share of the bar, never shorter than the rounding, or nothing
+   * at all with no reading or none drawn. The fill is always there, so a change from nothing slides like any other. The tick
+   * takes the same least size, as the maximum is never below the reading now, so the tick never sits under the fill's end.
    */
   fillSize(value, max) {
     return value === null || value <= 0 ? "0px" : `max(${share(value, 0, max) * 100}%, var(--em-radius))`;

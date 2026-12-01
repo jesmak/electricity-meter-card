@@ -440,7 +440,7 @@ export class ElectricityMeterCard extends LitElement {
                     <div class="clip">
                         <div class="fill ${total === null ? "" : level(total, max)}" style="width: ${this.fillSize(total, max)}"></div>
                     </div>
-                    ${peak ? html`<div class="tick" style="left: ${share(top, 0, max) * 100}%"></div>` : nothing}
+                    ${peak ? html`<div class="tick" style="left: ${this.fillSize(top, max)}"></div>` : nothing}
                 </div>
                 ${
                     compact
@@ -490,7 +490,7 @@ export class ElectricityMeterCard extends LitElement {
                         style="height: ${this.fillSize(current, this.fuse)}"
                     ></div>
                 </div>
-                ${currents.length ? html`<div class="tick" style="bottom: ${share(top, 0, this.fuse) * 100}%"></div>` : nothing}
+                ${currents.length ? html`<div class="tick" style="bottom: ${this.fillSize(top, this.fuse)}"></div>` : nothing}
             </div>
             <div class="side">
                 ${this.chart(phase, name, currents, start, now)} ${last ? this.axis(start, now) : nothing}
@@ -582,7 +582,7 @@ export class ElectricityMeterCard extends LitElement {
             <div class="clip">
                 <div class="fill ${loaded}" style="width: ${this.fillSize(current, this.fuse)}"></div>
             </div>
-            ${currents.length ? html`<div class="tick" style="left: ${share(top, 0, this.fuse) * 100}%"></div>` : nothing}
+            ${currents.length ? html`<div class="tick" style="left: ${this.fillSize(top, this.fuse)}"></div>` : nothing}
             <div class="chip-text">
                 <span class="name">${phase.name || `L${index + 1}`}</span>
                 <span class="current">${current === null ? "–" : `${this.number(current, 1)} A`}</span>
@@ -674,8 +674,9 @@ export class ElectricityMeterCard extends LitElement {
     }
 
     /**
-     * A fill's size on its bar: its share of the bar, never shorter than the rounding, or nothing at all with no reading or
-     * none drawn. The fill is always there, so a change from nothing slides like any other.
+     * A fill's size on its bar, or its maximum tick's place: its share of the bar, never shorter than the rounding, or nothing
+     * at all with no reading or none drawn. The fill is always there, so a change from nothing slides like any other. The tick
+     * takes the same least size, as the maximum is never below the reading now, so the tick never sits under the fill's end.
      */
     private fillSize(value: number | null, max: number): string {
         return value === null || value <= 0 ? "0px" : `max(${share(value, 0, max) * 100}%, var(--em-radius))`;
