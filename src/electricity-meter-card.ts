@@ -649,10 +649,13 @@ export class ElectricityMeterCard extends LitElement {
         const at = start + ((event.clientX - left) / width) * span;
         let nearest = currents[0]!;
         for (const p of currents) if (Math.abs(p.start + period / 2 - at) < Math.abs(nearest.start + period / 2 - at)) nearest = p;
+        // The marker and the popup are placed from inside the card's border.
         const cardBox = card.getBoundingClientRect();
-        const x = left - cardBox.left + ((nearest.start + period / 2 - start) / span) * width;
+        const originLeft = cardBox.left + card.clientLeft;
+        const originTop = cardBox.top + card.clientTop;
+        const x = left - originLeft + ((nearest.start + period / 2 - start) / span) * width;
         marker.style.left = `${x}px`;
-        marker.style.top = `${top - cardBox.top}px`;
+        marker.style.top = `${top - originTop}px`;
         marker.style.height = `${height}px`;
         const dot = document.createElement("b");
         dot.style.top = `${(1 - share(nearest.mean, 0, chart.max)) * 100}%`;
@@ -669,8 +672,8 @@ export class ElectricityMeterCard extends LitElement {
         tip.replaceChildren(...lines.map((line) => Object.assign(document.createElement("div"), { textContent: line })));
         tip.hidden = false;
         const half = tip.offsetWidth / 2;
-        tip.style.left = `${Math.min(cardBox.width - half - 4, Math.max(half + 4, x))}px`;
-        tip.style.top = `${box.top - cardBox.top - 6}px`;
+        tip.style.left = `${Math.min(card.clientWidth - half - 4, Math.max(half + 4, x))}px`;
+        tip.style.top = `${box.top - originTop - 6}px`;
     }
 
     /**

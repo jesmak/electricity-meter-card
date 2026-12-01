@@ -1,4 +1,4 @@
-/*! electricity-meter-card 1.0.0 | MIT License */
+/*! electricity-meter-card 1.0.1 | MIT License */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -1069,7 +1069,7 @@ function chartGrowth(toNumbers, spare) {
 // src/electricity-meter-card.ts
 console.info(
   `%c  ELECTRICITY-METER-CARD 
-%c  ${"1.0.0"}    `,
+%c  ${"1.0.1"}    `,
   "color: orange; font-weight: bold; background: black",
   "color: white; font-weight: bold; background: dimgray"
 );
@@ -1549,9 +1549,11 @@ var ElectricityMeterCard = class extends i4 {
     let nearest = currents[0];
     for (const p3 of currents) if (Math.abs(p3.start + period / 2 - at) < Math.abs(nearest.start + period / 2 - at)) nearest = p3;
     const cardBox = card.getBoundingClientRect();
-    const x2 = left - cardBox.left + (nearest.start + period / 2 - start) / span * width;
+    const originLeft = cardBox.left + card.clientLeft;
+    const originTop = cardBox.top + card.clientTop;
+    const x2 = left - originLeft + (nearest.start + period / 2 - start) / span * width;
     marker.style.left = `${x2}px`;
-    marker.style.top = `${top - cardBox.top}px`;
+    marker.style.top = `${top - originTop}px`;
     marker.style.height = `${height}px`;
     const dot = document.createElement("b");
     dot.style.top = `${(1 - share(nearest.mean, 0, chart.max)) * 100}%`;
@@ -1568,8 +1570,8 @@ var ElectricityMeterCard = class extends i4 {
     tip.replaceChildren(...lines.map((line) => Object.assign(document.createElement("div"), { textContent: line })));
     tip.hidden = false;
     const half = tip.offsetWidth / 2;
-    tip.style.left = `${Math.min(cardBox.width - half - 4, Math.max(half + 4, x2))}px`;
-    tip.style.top = `${box.top - cardBox.top - 6}px`;
+    tip.style.left = `${Math.min(card.clientWidth - half - 4, Math.max(half + 4, x2))}px`;
+    tip.style.top = `${box.top - originTop - 6}px`;
   }
   /**
    * A fill's size on its bar, or its maximum tick's place: its share of the bar, never shorter than the rounding, or nothing
