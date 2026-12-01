@@ -863,10 +863,6 @@ function filledHeight(content, config, limit = Infinity) {
 function spareRoom(filled, content) {
   return Math.max(0, Math.floor(filled - content + SLACK_PX));
 }
-function heldSpare(held, content) {
-  const spare = spareRoom(held, content);
-  return spare < ROW_PX ? spare : 0;
-}
 function fillLimit(config, layout, minimum = 0) {
   const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
   if (layout !== "grid" || typeof rows === "number") {
@@ -1289,8 +1285,9 @@ var ElectricityMeterCard = class extends i4 {
   /**
    * Each chart first grows to its phase's numbers, where they are taller than the chart and what is under it, so a phase
    * has no empty room beside its numbers. In a sections view whose rows are left automatic, the card then takes the whole
-   * rows its content needs, or the half rows with `row_step: half`, and held to rows set in the layout tab, the room under
-   * a row. That room is shared between the charts.
+   * rows its content needs, or the half rows with `row_step: half`. Held to rows set in the layout tab or to a height, it
+   * has all the room it is held to beyond its content, as the charts are the part that grows to fill a held card. That
+   * room is shared between the charts.
    */
   fillRows() {
     const card = this.renderRoot.querySelector("ha-card");
@@ -1323,7 +1320,7 @@ var ElectricityMeterCard = class extends i4 {
     const limit = fillLimit(this.config, this.layout, this.minimumHeight());
     const held = !limit && Boolean(filledStyle(this.config, this.layout, this.minimumHeight(), 0));
     const filled = limit ? filledHeight(content, this.config, limit) : 0;
-    const spare = limit ? spareRoom(filled, content) : held ? heldSpare(card.getBoundingClientRect().height / scale, content) : 0;
+    const spare = limit ? spareRoom(filled, content) : held ? spareRoom(card.getBoundingClientRect().height / scale, content) : 0;
     const grow = chartGrowth(growth, spare).join(",");
     if (filled !== this.filled) this.filled = filled;
     if (grow !== this.grow) this.grow = grow;

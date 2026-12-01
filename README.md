@@ -126,8 +126,8 @@ layout tab allows.
 
 On automatic rows in a sections view the card takes whole rows, so the cards under it stay on the rows, or with
 `row_step: half` half rows. Each chart first grows to the height of its phase's numbers, and the room left over is then
-shared between the charts. Held to rows set in the layout tab, the full layout gives the charts the room under a row,
-and the compact one gives all the room to its chart.
+shared between the charts. Held to rows set in the layout tab or to a height, the charts take all the room beyond the
+content, shared between them in the full layout and the compact one's single chart.
 
 ## Examples
 
