@@ -1613,6 +1613,7 @@ var ElectricityMeterCard = class extends i4 {
                 --em-plot-border: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
                 --em-plot-grid: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                 --em-radius: 4px;
+                --em-plot-radius: 7px;
                 --em-slide: 0.6s;
                 --em-ok: var(--success-color, #43a047);
                 --em-warn: var(--warning-color, #ffa600);
@@ -1691,6 +1692,11 @@ var ElectricityMeterCard = class extends i4 {
                 .tick {
                     transition: none;
                 }
+            }
+            /* A current meter's border, as a shadow so the fill covers it. */
+            .vbar,
+            .chip {
+                box-shadow: inset 0 0 0 1px var(--em-plot-border);
             }
             /* The track's shape cuts the fill, so it is rounded where it starts. A fill is never shorter than the rounding, or
                a low reading would draw as a flat line with no rounding to see. The tick stays outside the clip. */
@@ -1785,10 +1791,10 @@ var ElectricityMeterCard = class extends i4 {
             .vbar,
             .plot {
                 height: calc(${PLOT_PX}px + var(--em-grow, 0px));
-                border-radius: var(--em-radius);
             }
             .vbar {
                 position: relative;
+                border-radius: var(--em-radius);
                 background: var(--em-track);
             }
             .vbar .fill {
@@ -1810,6 +1816,7 @@ var ElectricityMeterCard = class extends i4 {
                 box-sizing: border-box;
                 overflow: hidden;
                 border: 1px solid var(--em-plot-border);
+                border-radius: var(--em-plot-radius);
                 background: var(--em-plot-bg);
                 cursor: crosshair;
                 touch-action: pan-y;
