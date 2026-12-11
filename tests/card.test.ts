@@ -66,6 +66,12 @@ describe("getGridOptions", () => {
     it("locks the line to one row", () => {
         expect(card({ type, phases: full, layout: "line" }).getGridOptions()).toMatchObject({ rows: 1, min_rows: 1, max_rows: 1 });
     });
+
+    it("gives a sections view whose layout tab sets no rows the rows set in YAML", () => {
+        const yaml = card({ type, phases: full, rows: 10 });
+        yaml.layout = "grid";
+        expect(yaml.getGridOptions()).toMatchObject({ rows: 10, min_rows: 7 });
+    });
 });
 
 describe("getCardSize", () => {

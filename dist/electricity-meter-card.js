@@ -1337,7 +1337,7 @@ function hasAction(action) {
   return action !== void 0 && action.action !== "none";
 }
 function isTappable(config) {
-  return config.tap_action === void 0 || hasAction(config.tap_action);
+  return config.tap_action === void 0 || hasAction(config.tap_action) || hasAction(config.hold_action) || hasAction(config.double_tap_action);
 }
 var GestureDetector = class {
   constructor(config, fire) {
@@ -1713,8 +1713,8 @@ var ElectricityMeterCard = class extends i4 {
   }
   getGridOptions() {
     if (this.layoutName === "line") return { columns: 12, min_columns: 12, rows: 1, min_rows: 1, max_rows: 1 };
-    const { least, preferred } = rowRange(this.layoutName, this.config?.phases ?? [], this.hasTotal);
-    return { columns: 12, min_columns: 12, rows: this.pixels === void 0 ? preferred : rowsFor(this.pixels), min_rows: least };
+    const { least } = rowRange(this.layoutName, this.config?.phases ?? [], this.hasTotal);
+    return { columns: 12, min_columns: 12, rows: this.pixels === void 0 ? this.rows : rowsFor(this.pixels), min_rows: least };
   }
   get fuse() {
     return this.config?.fuse ?? DEFAULT_FUSE;

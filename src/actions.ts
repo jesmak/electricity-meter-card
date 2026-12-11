@@ -15,9 +15,14 @@ function hasAction(action: ActionConfig | undefined): boolean {
     return action !== undefined && action.action !== "none";
 }
 
-/** Whether tapping does anything: it opens more-info unless told otherwise. */
+/** Whether a tap, a hold or a double tap does anything. A tap opens more-info unless told otherwise. */
 export function isTappable(config: ActionsConfig): boolean {
-    return config.tap_action === undefined || hasAction(config.tap_action);
+    return (
+        config.tap_action === undefined ||
+        hasAction(config.tap_action) ||
+        hasAction(config.hold_action) ||
+        hasAction(config.double_tap_action)
+    );
 }
 
 /**

@@ -200,9 +200,10 @@ export class ElectricityMeterCard extends LitElement {
     public getGridOptions(): Record<string, unknown> {
         // At 12 columns the card is at least a section's 320 px, the narrowest at which the voltage labels stay on one line.
         if (this.layoutName === "line") return { columns: 12, min_columns: 12, rows: 1, min_rows: 1, max_rows: 1 };
-        const { least, preferred } = rowRange(this.layoutName, this.config?.phases ?? [], this.hasTotal);
-        // A `height` in pixels takes the whole rows it rounds up to.
-        return { columns: 12, min_columns: 12, rows: this.pixels === undefined ? preferred : rowsFor(this.pixels), min_rows: least };
+        const { least } = rowRange(this.layoutName, this.config?.phases ?? [], this.hasTotal);
+        // The rows the card is drawn at, so a `rows` in YAML holds in a sections view whose layout tab sets none. A `height`
+        // in pixels takes the whole rows it rounds up to.
+        return { columns: 12, min_columns: 12, rows: this.pixels === undefined ? this.rows : rowsFor(this.pixels), min_rows: least };
     }
 
     private get fuse(): number {
