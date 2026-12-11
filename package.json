@@ -1,6 +1,6 @@
 {
     "name": "electricity-meter-card",
-    "version": "1.0.1",
+    "version": "2.0.0",
     "description": "Home Assistant dashboard card for an electricity meter's phases: current against the main fuse, voltage against its band and power, now and over the last hours",
     "keywords": [
         "home-assistant",

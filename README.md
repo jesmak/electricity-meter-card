@@ -8,8 +8,8 @@ voltage within the allowed band and its power, now and over the last hours.
 <p>
 <img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/three-phase-light.png#gh-light-mode-only" width="400" alt="A three-phase meter at 9.19 kW of 17.3 kW, each phase with its current, power and the day's maximum, a bar against the 25 A fuse, a chart of its last 24 hours with the evening's sauna on all three phases, and its voltage within the allowed band, L2 amber at 16.2 A">
 <img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/three-phase-dark.png#gh-dark-mode-only" width="400" alt="A three-phase meter at 9.19 kW of 17.3 kW, each phase with its current, power and the day's maximum, a bar against the 25 A fuse, a chart of its last 24 hours with the evening's sauna on all three phases, and its voltage within the allowed band, L2 amber at 16.2 A">
-<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/compact-light.png#gh-light-mode-only" width="400" alt="The same meter compact, held to a low height: the total and its bar, a chart of the total's last 24 hours, and each phase as a chip whose background fills against the fuse, L2's amber">
-<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/compact-dark.png#gh-dark-mode-only" width="400" alt="The same meter compact, held to a low height: the total and its bar, a chart of the total's last 24 hours, and each phase as a chip whose background fills against the fuse, L2's amber">
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/compact-light.png#gh-light-mode-only" width="400" alt="The same meter in the compact layout, the total and its bar, the phases' power over the last 24 hours stacked in their colours with the evening's sauna, and each phase as a chip whose background fills against the fuse, L2's amber">
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/compact-dark.png#gh-dark-mode-only" width="400" alt="The same meter in the compact layout, the total and its bar, the phases' power over the last 24 hours stacked in their colours with the evening's sauna, and each phase as a chip whose background fills against the fuse, L2's amber">
 </p>
 
 ## What is it?
@@ -21,8 +21,8 @@ today, whether the voltage stays where it should, and what the day has looked li
 Each phase shows its current now with a bar against the fuse, its power, and the window's maximum as a tick on the bar.
 Beside them a chart of the current over the window, each period's mean as a line and its lowest and highest value as a
 band around it, and under the chart the voltage's range over the window within the allowed band, with the voltage now
-on it. Above the phases, the total power against what the fuse allows on all of them, with its maximum. Held to a lower
-height than that needs, the card turns compact, to fit beside small cards.
+on it. Above the phases, the total power against what the fuse allows on all of them, with its maximum. A compact
+layout fits the same in three rows, and a line in one.
 
 It reads only Home Assistant's own data, the sensors' states and the recorder's statistics. One to three phases, of
 any meter.
@@ -45,24 +45,33 @@ any meter.
 
 ## Options
 
-Every option can be set in the card's visual editor, except `height_mode`, `height` and `max_height`, which are set in
-YAML. In a sections view the layout tab sets the card's height. They are for where there is no layout tab, such as a
-masonry view or a stack.
+Every option can be set in the card's visual editor, except `rows` and `height`, which are set in YAML.
 
-| Name              | Type    | Description                                                                                     | Default                  |
-| ----------------- | ------- | ----------------------------------------------------------------------------------------------- | ------------------------ |
-| `phases`          | list    | One to three phases, each with the options below                                                | required                 |
-| `title`           | string  | The card's title                                                                                | Grid, translated         |
-| `icon`            | string  | The icon beside the title                                                                       | `mdi:transmission-tower` |
-| `power`           | entity  | The meter's total power. With one phase, that phase's power stands in for it                    |                          |
-| `fuse`            | number  | The main fuse per phase, in amperes. The current bars and charts are scaled to it               | 25                       |
-| `nominal_voltage` | number  | The grid's nominal voltage. The allowed band is 10 % either side of it                          | 230                      |
-| `hours_to_show`   | number  | How many hours back the charts, the voltage range and the maximums reach                        | 24                       |
-| `show_range`      | boolean | Draws each period's lowest and highest current as a band around its mean                        | true                     |
-| `row_step`        | string  | How the card rounds its height on automatic rows in a sections view, `full` rows or `half` rows | `full`                   |
-| `height_mode`     | string  | `auto` for the height the content needs, `fixed` for `height`, `max` to grow up to `max_height` | `auto`                   |
-| `height`          | number  | The card's height in pixels with `height_mode: fixed`                                           |                          |
-| `max_height`      | number  | The card's most height in pixels with `height_mode: max`                                        |                          |
+| Name                | Type    | Description                                                                                       | Default                  |
+| ------------------- | ------- | ------------------------------------------------------------------------------------------------- | ------------------------ |
+| `layout`            | string  | `full`, `compact` or `line`, see [Layouts](#layouts)                                              | `full`                   |
+| `phases`            | list    | One to three phases, each with the options below                                                  | required                 |
+| `title`             | string  | The card's title. A space hides it                                                                | Grid, translated         |
+| `icon`              | string  | The icon beside the title                                                                         | `mdi:transmission-tower` |
+| `power`             | entity  | The meter's total power. With one phase, that phase's power stands in for it                      |                          |
+| `fuse`              | number  | The main fuse per phase, in amperes. The current bars and charts are scaled to it                 | 25                       |
+| `nominal_voltage`   | number  | The grid's nominal voltage. The allowed band is 10 % either side of it                            | 230                      |
+| `hours_to_show`     | number  | How many hours back the charts, the voltage range and the maximums reach                          | 24                       |
+| `show_range`        | boolean | Draws each period's lowest and highest current as a band around its mean, in the full layout      | true                     |
+| `compact_chart`     | string  | The compact layout's chart, `phases` for the phases' power stacked or `total` for the total power | `phases`                 |
+| `tap_action`        | object  | What tapping a phase's numbers or the total does, as for Home Assistant's own cards               | `action: more-info`      |
+| `hold_action`       | object  | What holding them does                                                                            | none                     |
+| `double_tap_action` | object  | What a double tap does                                                                            | none                     |
+
+A tap on a phase's numbers acts on its current sensor, a tap on the total on the total power sensor. A tap on a chart
+shows its popup instead.
+
+### Options set in YAML only
+
+| Name     | Type   | Description                                                                                                   | Default                            |
+| -------- | ------ | ------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `rows`   | number | The card's height in rows of a sections view, where there is no layout tab, such as a masonry view or a stack | by the layout, see [Sizes](#sizes) |
+| `height` | number | The card's height in pixels, for a dashboard fitted by the pixel such as a kiosk. Not in the line layout      |                                    |
 
 Each phase:
 
@@ -84,29 +93,43 @@ they are left out.
 Each phase shows its name, its current now, its power, and the window's maximum current. The bar beside them is as tall
 as the chart and runs from 0 to the fuse, its tick at the maximum. The chart has the same scale, its grid every 5 A, or
 every 10 A over a 40 A fuse. Hover over it, or tap it, for the period's mean, its range and its voltage. A tapped popup
-stays until you tap somewhere else or scroll. The hours of the window are under the last phase's chart.
+stays until you tap somewhere else or scroll. The hours of the window are along the bottom of the last phase's chart, so
+every chart is the same height.
 
 The voltage band runs 13 % either side of nominal. The red marks are the allowed limits, 10 % either side (207 V and
 253 V at 230 V, as EN 50160 allows), the middle mark is nominal, the bar is the window's range and the marker in the
 theme's text colour the voltage now.
 
-### The compact layout
+### Layouts
 
-When the card is held lower than its full layout needs, by rows set in a sections view's layout tab or by `height` or
-`max_height`, it shows a compact layout instead. The header and the total's bar stay, then a chart of the total power
-over the window, scaled to what the fuse allows, and each phase as a chip with its name and current. The chip's
-background fills from the left to the current's share of the fuse, in a faint version of the bars' colours so the
-current stays readable on it, and the window's maximum current is marked by notches at its edges. The chart takes
-whatever room the card is held to beyond the rest, and has the same popup. It needs a total power sensor, and without
-one the card is the header and the chips. With `max_height` the compact card is only as high as its content. On
-automatic height the card is always full.
+`layout: full` is the card described above.
+
+`layout: compact` keeps the header and the total's bar, then a chart over the window scaled to what the fuse allows,
+and each phase as a chip with its name and current. With `compact_chart: phases` the chart stacks the phases' power in
+their colours, and with `total` it draws the total power as a line. Stacking needs a power sensor on every phase, and
+without them the chart is the total. The chip's background fills from the left to the current's share of the fuse, in a
+faint version of the bars' colours so the current stays readable on it, and the window's maximum current is marked by
+notches at its edges. The chart has the same popup, with each phase's power and the total when stacked.
+
+`layout: line` is one row. It shows the total power on a disc in its level's colour, the title after it while it fits
+whole, and each phase's current with a bar against the fuse, its tick at the window's maximum.
+
+<p>
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/line-light.png#gh-light-mode-only" width="450" alt="The same meter as a line, 9.19 kW on a green disc beside the title Grid, and the three phases' currents as bars against the fuse, L2 amber at 16.2 A">
+<img src="https://raw.githubusercontent.com/jesmak/electricity-meter-card/main/docs/images/line-dark.png#gh-dark-mode-only" width="450" alt="The same meter as a line, 9.19 kW on a green disc beside the title Grid, and the three phases' currents as bars against the fuse, L2 amber at 16.2 A">
+</p>
+
+Without any power sensors the card has no total. The header has no total and no bar, the compact chart draws each
+phase's current in its colour against the fuse, and the line shows the title in the total's place, its disc in the
+colour of the most loaded phase.
 
 ### Colours
 
 A phase's current and its bar are green below 60 % of the fuse, amber up to 80 % and red above, and the total's bar the
-same against its maximum. The voltage now is amber within 2 % of either limit and red outside them. Each phase's chart
-has a colour of its own. The colours come from the theme's success, warning and error colours, and the phases' from
-`--em-phase-1`, `--em-phase-2` and `--em-phase-3`, which a theme can set.
+same against its maximum. The maximums and their ticks take the same colours by the same rule. The voltage now is
+amber within 2 % of either limit and red outside them. Each phase's chart has a colour of its own. The colours come from
+the theme's success, warning and error colours, and the phases' from `--em-phase-1`, `--em-phase-2` and
+`--em-phase-3`, which a theme can set.
 
 The bars and their maximum ticks slide to a new value and fade to a new colour over `--em-slide`, 0.6 seconds, unless
 the viewer's system asks for reduced motion.
@@ -119,15 +142,20 @@ sensor the recorder has no statistics for shows its reading now and an empty cha
 
 ## Sizes
 
-The card takes a whole section, and its layout follows the card's width. Under 380 pixels the gaps and the large
-numbers shrink so the charts keep their room. Its height depends on its configuration alone. The full layout needs three
-to seven rows in a sections view by its phases and sensors, and the compact one two or three, which is the least the
-layout tab allows.
+The card takes a whole section. Under 400 pixels its padding narrows so the charts keep their room.
 
-On automatic rows in a sections view the card takes whole rows, so the cards under it stay on the rows, or with
-`row_step: half` half rows. Each chart first grows to the height of its phase's numbers, and the room left over is then
-shared between the charts. Held to rows set in the layout tab or to a height, the charts take all the room beyond the
-content, shared between them in the full layout and the compact one's single chart.
+Its height is in whole rows of a sections view, from the layout tab, or from `rows` where there is none. Without either
+the card takes the rows its layout and configuration need, and the layout tab allows no fewer. A `height` in pixels
+holds the card to that height instead, wherever the layout tab doesn't set its rows, but never lower than its content
+needs with the least charts. In a sections view it then takes the whole rows that height rounds up to.
+
+| Layout    | Rows by default                                                               | At the least                              |
+| --------- | ----------------------------------------------------------------------------- | ----------------------------------------- |
+| `full`    | 8 for three phases with voltage and power, fewer with fewer phases or sensors | 7 for three phases with voltage and power |
+| `compact` | 3                                                                             | 3                                         |
+| `line`    | 1                                                                             | 1                                         |
+
+Given more rows, the charts take the room beyond the content, shared equally between the phases in the full layout.
 
 ## Examples
 
@@ -180,6 +208,18 @@ phases:
     name: Leg B
 ```
 
+## Upgrading from 1.x
+
+A card with `height_mode`, `max_height` or `row_step` shows an error that names them until they are removed.
+
+- **The compact layout** is chosen with `layout: compact`. The card no longer turns compact by itself when held low.
+- **`height_mode: fixed` with `height`** keeps its `height` once `height_mode` is removed. Rows in the layout tab of a
+  sections view, or `rows` elsewhere, do the same in whole rows, where a row is 64 pixels less the last one's 8.
+- **`height_mode: max`, `max_height` and `row_step`** have nothing in their place. The card always ends on whole rows.
+
+The maximums have an icon in place of the word max, and take the level colours. The hours of the window are inside the
+last chart.
+
 ## Translating
 
 The card's texts are in `src/localize/languages/`, one JSON file per language, named by its language code. English
@@ -204,9 +244,10 @@ is the file the Marketplace installs and is committed to the repository.
 | `src/electricity-meter-card.ts` | The card itself                                                                    |
 | `src/editor.ts`                 | The visual editor                                                                  |
 | `src/meter.ts`                  | Readings in the card's units, how loaded a phase is, and the statistics as periods |
-| `src/layout.ts`                 | When the card is compact, and what each phase's chart grows by                     |
-| `src/height.ts`                 | The height a card is held to, shared with the author's other cards                 |
-| `src/rows.ts`                   | Rounding to the rows of a sections view, shared with the author's other cards      |
+| `src/size.ts`                   | The rows each layout needs, by its phases and sensors                              |
+| `src/actions.ts`                | Tap, hold and double tap                                                           |
+| `src/look.ts`                   | Parts of the look shared with the author's other cards                             |
+| `src/editor-parts.ts`           | Parts of the editor shared with the author's other cards                           |
 | `src/localize/languages/`       | The card's texts, one JSON file per language                                       |
 | `docs/screenshots.json`         | The made-up data the README's screenshots are taken from                           |
 | `tests/`                        | Tests, run with vitest                                                             |

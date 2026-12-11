@@ -1,4 +1,4 @@
-/*! electricity-meter-card 1.0.1 | MIT License */
+/*! electricity-meter-card 2.0.0 | MIT License */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -603,6 +603,241 @@ function r5(r6) {
   return n4({ ...r6, state: true, attribute: false });
 }
 
+// src/editor-parts.ts
+function helperOf(text, name) {
+  const key = `editor.${name}_helper`;
+  const helper = text(key);
+  return helper === key ? void 0 : helper;
+}
+function dropdown(name, values, text) {
+  return {
+    name,
+    required: true,
+    selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
+  };
+}
+function layoutField(layouts, text) {
+  return dropdown("layout", layouts, text);
+}
+function interactionsSection() {
+  return {
+    type: "expandable",
+    name: "interactions",
+    flatten: true,
+    schema: [
+      { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
+      { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
+      { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } }
+    ]
+  };
+}
+var TYPING_MS = 350;
+function typedOnly(after, before, texts) {
+  const a3 = after ?? {};
+  const b3 = before ?? {};
+  const changed = [.../* @__PURE__ */ new Set([...Object.keys(a3), ...Object.keys(b3)])].filter((key) => JSON.stringify(a3[key]) !== JSON.stringify(b3[key]));
+  return changed.length > 0 && changed.every((key) => texts.includes(key));
+}
+var Typing = class {
+  constructor(host, send) {
+    this.send = send;
+    host.addEventListener("focusout", () => {
+      if (this.pending !== void 0) this.now();
+    });
+  }
+  /** A change made: a typed one waits, any other goes now. */
+  changed(typed) {
+    window.clearTimeout(this.pending);
+    if (typed) this.pending = window.setTimeout(() => this.now(), TYPING_MS);
+    else this.now();
+  }
+  now() {
+    window.clearTimeout(this.pending);
+    this.pending = void 0;
+    this.send();
+  }
+};
+function editorTools(index, count, texts, move, remove) {
+  return b2`<button class="editor-act" title=${texts.up} ?disabled=${index === 0} @click=${() => move(-1)}>
+            <ha-icon icon="mdi:arrow-up"></ha-icon>
+        </button>
+        <button class="editor-act" title=${texts.down} ?disabled=${index === count - 1} @click=${() => move(1)}>
+            <ha-icon icon="mdi:arrow-down"></ha-icon>
+        </button>
+        <button class="editor-act" title=${texts.remove} @click=${remove}>
+            <ha-icon icon="mdi:delete-outline"></ha-icon>
+        </button>`;
+}
+function itemRow(item, nested) {
+  return b2`<div class="editor-item ${item.open ? "open" : ""}">
+            <button class="editor-pick" aria-expanded=${item.open ? "true" : "false"} @click=${item.toggle}>
+                <span class="editor-icon"><ha-icon icon=${item.icon}></ha-icon></span>
+                <span class="editor-text"><b>${item.title}</b>${item.sub ? b2`<small>${item.sub}</small>` : A}</span>
+                ${nested ? A : b2`<ha-icon class="editor-chevron" icon="mdi:chevron-right"></ha-icon>`}
+            </button>
+            ${item.tools}
+        </div>
+        ${item.open ? b2`<div class="editor-item-form">${item.form()}</div>` : A}`;
+}
+function editorList(items, texts, add, options = {}) {
+  const nested = options.nested ?? false;
+  return b2`<div class="editor-list ${nested ? "nested" : ""}">
+        <div class="editor-heading">${texts.heading}<span>${items.length}</span></div>
+        ${items.length ? items.map((item) => itemRow(item, nested)) : b2`<div class="editor-none">${texts.none}</div>`}
+        <button class="editor-add" aria-expanded=${options.adding === void 0 ? A : String(options.adding)} @click=${add}>
+            <ha-icon icon=${options.adding ? "mdi:close" : "mdi:plus"}></ha-icon>${texts.add}
+        </button>
+        ${options.after ?? A}
+    </div>`;
+}
+var editorListStyle = /* @__PURE__ */ (() => i`
+    .editor-list {
+        margin: 16px 0;
+        --editor-panel: var(--secondary-background-color);
+    }
+    .editor-list.nested {
+        margin: 12px 0 4px;
+        --editor-panel: var(--card-background-color);
+    }
+    .editor-heading {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 500;
+        margin-bottom: 6px;
+    }
+    .editor-heading span,
+    .editor-none {
+        color: var(--secondary-text-color);
+        font-weight: 400;
+    }
+    .editor-item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        border-radius: 8px;
+    }
+    .editor-item.open {
+        background: var(--editor-panel);
+        border-radius: 8px 8px 0 0;
+    }
+    .editor-pick,
+    .editor-act,
+    .editor-add {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+    }
+    .editor-act:disabled {
+        cursor: default;
+        opacity: 0.35;
+    }
+    .editor-pick {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px;
+        text-align: left;
+        border-radius: 8px;
+    }
+    .editor-list.nested .editor-pick {
+        padding: 4px;
+    }
+    .editor-icon {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--editor-panel);
+        color: var(--state-icon-color);
+        --mdc-icon-size: 18px;
+        line-height: 0;
+    }
+    .editor-text {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .editor-text b {
+        font-weight: 500;
+    }
+    .editor-text b,
+    .editor-text small {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .editor-text small {
+        color: var(--secondary-text-color);
+        font-size: 12px;
+    }
+    .editor-chevron {
+        flex: none;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+        transition: transform var(--ha-animation-duration-normal, 250ms) ease;
+    }
+    .editor-item.open .editor-chevron {
+        transform: rotate(90deg);
+    }
+    .editor-act {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+    .editor-item-form {
+        background: var(--editor-panel);
+        border-radius: 0 0 8px 8px;
+        padding: 4px 12px 12px;
+        margin-bottom: 6px;
+    }
+    .editor-list.nested .editor-item-form {
+        padding: 4px 8px;
+    }
+    .editor-add {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        color: var(--primary-color);
+        border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
+        --mdc-icon-size: 18px;
+    }
+    @media (hover: hover) {
+        .editor-item:not(.open) .editor-pick:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+        }
+        .editor-pick:hover .editor-chevron {
+            color: var(--primary-text-color);
+        }
+        .editor-act:not(:disabled):hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+            color: var(--primary-text-color);
+        }
+        .editor-add:hover {
+            border-color: var(--secondary-text-color);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .editor-chevron {
+            transition: none;
+        }
+    }
+`)();
+
 // src/localize/languages/en.json
 var en_default = {
   common: {
@@ -610,12 +845,10 @@ var en_default = {
     description: "An electricity meter's phases. Current against the main fuse, voltage within its band and power, now and over the last hours.",
     title: "Grid",
     invalid_configuration: "Invalid configuration. Give one to three phases, each with its current sensor.",
-    invalid_row_step: "Invalid row_step. Use full or half.",
-    invalid_height: "Invalid height. Use height_mode auto, fixed or max, and heights in pixels.",
+    removed_options: "The options {options} are no longer used. The card's height comes from a sections view's rows, or from rows elsewhere.",
     total: "Total",
-    compact_scale: "{hours} h \xB7 max {power}",
-    peak_total: "max {power} at {time}",
-    peak_phase: "max {current}",
+    window: "{hours} h",
+    peak_total: "{power} at {time}",
     voltage_now: "{voltage} now",
     voltage_range: "{hours} h: {min}\u2013{max}",
     tip_mean: "{value} on average",
@@ -623,30 +856,41 @@ var en_default = {
     no_data: "No reading"
   },
   editor: {
+    layout: "Layout",
+    layout_full: "Full",
+    layout_compact: "Compact",
+    layout_line: "Line",
     title: "Title",
+    title_helper: "Left empty, the title shown is Grid. If a space is set as its content, the title is hidden.",
     icon: "Icon",
-    phase_count: "Phases",
-    phase_count_1: "One phase",
-    phase_count_2: "Two phases",
-    phase_count_3: "Three phases",
-    phase: "Phase {number}",
+    phases: "Phases",
+    phases_none: "No phases",
+    phase_add: "Add a phase",
+    current_missing: "No current sensor",
+    move_up: "Move up",
+    move_down: "Move down",
+    remove: "Remove",
     current: "Current",
     voltage: "Voltage",
     power: "Power",
     name: "Name",
     total_power: "Total power",
-    total_power_helper: "The meter's total. With one phase, that phase's power stands in for it.",
+    total_power_helper: "The meter's total power. With one phase, the same as the phase's power.",
     fuse: "Main fuse",
     fuse_helper: "Per phase. The current bars and charts are scaled to it.",
     nominal_voltage: "Nominal voltage",
-    nominal_voltage_helper: "The voltage band is 10 % either side of it, as EN 50160 allows",
+    nominal_voltage_helper: "The allowed voltage band is 10 % either side of it, as EN 50160 allows",
     hours_to_show: "Hours to show",
     hours_to_show_helper: "How far back the charts, the voltage range and the maximums reach",
     show_range: "Show each period's range around its mean",
-    layout_section: "Layout",
-    row_step: "Height on automatic rows",
-    row_step_full: "Whole rows",
-    row_step_half: "Half rows"
+    compact_chart: "Chart",
+    compact_chart_phases: "The phases' power stacked",
+    compact_chart_total: "The total power",
+    compact_chart_helper: "Stacked needs a power sensor for every phase, otherwise the total power is shown",
+    interactions: "Interactions",
+    tap_action: "Tap",
+    hold_action: "Long press",
+    double_tap_action: "Double tap"
   }
 };
 
@@ -657,12 +901,10 @@ var fi_default = {
     description: "S\xE4hk\xF6mittarin vaiheet. Virta p\xE4\xE4sulaketta vasten, j\xE4nnite sallitulla v\xE4lill\xE4 ja teho, nyt ja viime tunteina.",
     title: "S\xE4hk\xF6verkko",
     invalid_configuration: "Virheelliset asetukset. Anna yhdest\xE4 kolmeen vaihetta, kullekin virta-anturi.",
-    invalid_row_step: "Virheellinen row_step. K\xE4yt\xE4 arvoa full tai half.",
-    invalid_height: "Virheellinen korkeus. K\xE4yt\xE4 height_mode-arvoa auto, fixed tai max ja korkeuksia pikselein\xE4.",
+    removed_options: "Asetuksia {options} ei en\xE4\xE4 k\xE4ytet\xE4. Kortin korkeuden antavat osiot-n\xE4kym\xE4n rivit tai muualla rows.",
     total: "Yhteens\xE4",
-    compact_scale: "{hours} h \xB7 maks. {power}",
-    peak_total: "maks. {power} klo {time}",
-    peak_phase: "maks. {current}",
+    window: "{hours} h",
+    peak_total: "{power} klo {time}",
     voltage_now: "{voltage} nyt",
     voltage_range: "{hours} h: {min}\u2013{max}",
     tip_mean: "{value} keskim\xE4\xE4rin",
@@ -670,19 +912,26 @@ var fi_default = {
     no_data: "Ei lukemaa"
   },
   editor: {
+    layout: "Asettelu",
+    layout_full: "T\xE4ysi",
+    layout_compact: "Tiivis",
+    layout_line: "Rivi",
     title: "Otsikko",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n S\xE4hk\xF6verkko. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan.",
     icon: "Kuvake",
-    phase_count: "Vaiheet",
-    phase_count_1: "Yksi vaihe",
-    phase_count_2: "Kaksi vaihetta",
-    phase_count_3: "Kolme vaihetta",
-    phase: "Vaihe {number}",
+    phases: "Vaiheet",
+    phases_none: "Ei vaiheita",
+    phase_add: "Lis\xE4\xE4 vaihe",
+    current_missing: "Virta-anturi puuttuu",
+    move_up: "Siirr\xE4 yl\xF6s",
+    move_down: "Siirr\xE4 alas",
+    remove: "Poista",
     current: "Virta",
     voltage: "J\xE4nnite",
     power: "Teho",
     name: "Nimi",
     total_power: "Kokonaisteho",
-    total_power_helper: "Mittarin kokonaisteho. Yksivaiheisella vaiheen teho k\xE4y siit\xE4.",
+    total_power_helper: "Mittarin kokonaisteho. Yksivaiheisella sama kuin vaiheen teho.",
     fuse: "P\xE4\xE4sulake",
     fuse_helper: "Vaihetta kohden. Virtapalkit ja kaaviot skaalautuvat sen mukaan.",
     nominal_voltage: "Nimellisj\xE4nnite",
@@ -690,10 +939,14 @@ var fi_default = {
     hours_to_show: "N\xE4ytett\xE4v\xE4t tunnit",
     hours_to_show_helper: "Kuinka kauas taaksep\xE4in kaaviot, j\xE4nnitev\xE4li ja maksimit ulottuvat",
     show_range: "N\xE4yt\xE4 jakson vaihteluv\xE4li keskiarvon ymp\xE4rill\xE4",
-    layout_section: "Asettelu",
-    row_step: "Korkeus automaattisilla riveill\xE4",
-    row_step_full: "Kokonaiset rivit",
-    row_step_half: "Puolikkaat rivit"
+    compact_chart: "Kaavio",
+    compact_chart_phases: "Vaiheiden tehot pinottuna",
+    compact_chart_total: "Kokonaisteho",
+    compact_chart_helper: "Pinottuna vaatii jokaiselle vaiheelle teho-anturin, muuten n\xE4ytet\xE4\xE4n kokonaisteho",
+    interactions: "Toiminnot",
+    tap_action: "Napautus",
+    hold_action: "Pitk\xE4 painallus",
+    double_tap_action: "Kaksoisnapautus"
   }
 };
 
@@ -816,260 +1069,553 @@ function share(value, low, high) {
 function gridStep(fuse) {
   return fuse > 40 ? 10 : 5;
 }
+function stackOf(series) {
+  const starts = (series[0] ?? []).map((p3) => p3.start).filter((start) => series.every((s4) => s4.some((p3) => p3.start === start)));
+  const below = new Map(starts.map((start) => [start, 0]));
+  return series.map((periods) => {
+    const means = new Map(periods.map((p3) => [p3.start, p3.mean]));
+    return starts.map((start) => {
+      const lower = below.get(start);
+      const upper = lower + Math.max(0, means.get(start));
+      below.set(start, upper);
+      return { start, lower, upper };
+    });
+  });
+}
+function totalPowerOf(config) {
+  return config.power || (config.phases.length === 1 ? config.phases[0].power : void 0);
+}
+function stackedOf(config) {
+  return (config.compact_chart !== "total" || !totalPowerOf(config)) && config.phases.every((phase) => phase.power);
+}
+function statisticIdsOf(config, layout) {
+  const ids = config.phases.flatMap((p3) => [
+    p3.current,
+    layout === "full" ? p3.voltage : void 0,
+    layout === "full" || layout === "compact" && stackedOf(config) ? p3.power : void 0
+  ]);
+  return [...new Set([...ids, layout === "line" ? void 0 : totalPowerOf(config)].filter((id) => Boolean(id)))];
+}
 
-// src/height.ts
-var HEIGHT_MODES = ["auto", "fixed", "max"];
-var pixels = (value) => value == null || typeof value === "number" && Number.isFinite(value) && value > 0;
-function validHeight(config) {
-  return (config.height_mode == null || HEIGHT_MODES.includes(config.height_mode)) && pixels(config.height) && pixels(config.max_height);
-}
-function heightMode(config) {
-  return config.height_mode ?? (config.height ? "fixed" : config.max_height ? "max" : "auto");
-}
-var ROW_HEIGHT = 56;
+// src/size.ts
+var LAYOUTS = ["full", "compact", "line"];
+var ROW = 56;
 var ROW_GAP = 8;
-function heightStyle(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout === "grid" && typeof rows === "number") {
-    return "height: 100%";
+var PART_GAP = 8;
+var EDGES = 2 * 16 + 2 * 1;
+var HEADER = 32;
+var TOTAL = 8 + 3 + 15;
+var PHASE_EDGE = 1 + 8;
+var VOLTAGE = 15 + 4 + 8 + 6;
+var NAME_CURRENT = 20 + 2 + 25;
+var LINE = 16;
+var PEAK_GAP = 6;
+var LAST_LINE_TRIM = 5;
+var CHART_LEAST = 40;
+var CHART_DEFAULT = 80;
+var CHIPS = 26;
+function hasTotal(phases, power) {
+  return Boolean(power) || phases.every((phase) => phase.power);
+}
+function numbersOf(phase) {
+  return NAME_CURRENT + (phase.power ? LINE : 0) + PEAK_GAP + LINE + (phase.power ? LINE : 0) - LAST_LINE_TRIM;
+}
+function fullContent(phases, chart, total = true) {
+  const each = phases.map((phase) => PART_GAP + PHASE_EDGE + Math.max(numbersOf(phase), (phase.voltage ? VOLTAGE : 0) + chart));
+  return EDGES + HEADER + (total ? PART_GAP + TOTAL : 0) + each.reduce((sum, h3) => sum + h3, 0);
+}
+function compactContent(chart) {
+  return EDGES + HEADER + PART_GAP + 8 + PART_GAP + chart + PART_GAP + CHIPS;
+}
+function leastHeight(layout, phases, total = true) {
+  if (layout === "line") return ROW;
+  return layout === "compact" ? compactContent(CHART_LEAST) : fullContent(phases, CHART_LEAST, total);
+}
+function rowsFor(pixels) {
+  return Math.ceil((pixels + ROW_GAP) / (ROW + ROW_GAP) - 1e-9);
+}
+function heightOf(rows) {
+  return rows * (ROW + ROW_GAP) - ROW_GAP;
+}
+function rowRange(layout, phases, total = true) {
+  if (layout === "line") return { least: 1, preferred: 1 };
+  if (layout === "compact") {
+    const least2 = rowsFor(compactContent(CHART_LEAST));
+    return { least: least2, preferred: least2 };
   }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return `height: ${Math.max(config.height, minimum)}px`;
-  }
-  return mode === "max" && config.max_height ? `max-height: ${Math.max(config.max_height, minimum)}px` : "";
+  const least = rowsFor(fullContent(phases, CHART_LEAST, total));
+  return { least, preferred: Math.max(least, rowsFor(fullContent(phases, CHART_DEFAULT, total))) };
 }
-function gridMinRows(minimum) {
-  return Math.max(1, Math.ceil((minimum + ROW_GAP) / (ROW_HEIGHT + ROW_GAP)));
-}
-
-// src/rows.ts
-var ROW_STEPS = ["full", "half"];
-var ROW_PX = 64;
-var ROW_GAP_PX = 8;
-function validRowStep(config) {
-  return config.row_step === void 0 || config.row_step === null || ROW_STEPS.includes(config.row_step);
-}
-var step = (config) => config.row_step === "half" ? ROW_PX / 2 : ROW_PX;
-var SLACK_PX = 0.01;
-function drawnScale(card) {
-  const layout = Number.parseFloat(getComputedStyle(card).width) || 0;
-  const drawn = card.getBoundingClientRect().width;
-  return layout > 0 && drawn > 0 ? drawn / layout : 1;
-}
-function filledHeight(content, config, limit = Infinity) {
-  return Math.min(Math.max(1, Math.ceil((content - SLACK_PX + ROW_GAP_PX) / step(config))) * step(config) - ROW_GAP_PX, limit);
-}
-function spareRoom(filled, content) {
-  return Math.max(0, Math.floor(filled - content + SLACK_PX));
-}
-function fillLimit(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout !== "grid" || typeof rows === "number") {
-    return 0;
-  }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return 0;
-  }
-  if (mode !== "max" || !config.max_height) {
-    return Infinity;
-  }
-  const down = Math.floor((config.max_height + ROW_GAP_PX) / step(config)) * step(config) - ROW_GAP_PX;
-  return Math.max(down, filledHeight(minimum, config));
-}
-function filledStyle(config, layout, minimum, filled) {
-  const limit = fillLimit(config, layout, minimum);
-  if (!limit) {
-    return heightStyle(config, layout, minimum);
-  }
-  return [limit < Infinity && `max-height: ${limit}px`, filled && `min-height: ${filled}px`].filter(Boolean).join("; ");
-}
-function rowStepSchema(config, text) {
-  if (heightMode(config) === "fixed" && config.height) {
-    return [];
-  }
-  return [
-    {
-      name: "row_step",
-      selector: {
-        select: { mode: "dropdown", options: ROW_STEPS.map((value) => ({ value, label: text(`editor.row_step_${value}`) })) }
-      }
-    }
-  ];
-}
-function rowStepData(config) {
-  return { ...config, row_step: config.row_step ?? "full" };
-}
-function tidyRowStep(config) {
-  const tidied = { ...config };
-  if (tidied.row_step !== "half" || heightMode(tidied) === "fixed" && tidied.height) {
-    delete tidied.row_step;
-  }
-  return tidied;
+function rowsOf(layout, phases, given, total = true) {
+  const { least, preferred } = rowRange(layout, phases, total);
+  if (layout === "line") return 1;
+  return given === void 0 ? preferred : Math.max(least, Math.round(given));
 }
 
 // src/editor.ts
-var TYPING_MS = 350;
-var PHASE_FIELDS = ["current", "voltage", "power", "name"];
+var MAX_PHASES = 3;
 var sensor = (device_class) => ({ entity: { filter: { domain: "sensor", device_class } } });
-function schema(config, text) {
-  const count = config.phases?.length || 1;
-  const phase = (n5) => ({
-    type: "expandable",
-    name: `phase_${n5}`,
-    flatten: true,
-    expanded: n5 === 1,
-    schema: [
-      { name: `phase_${n5}_current`, required: true, selector: sensor("current") },
-      { name: `phase_${n5}_voltage`, selector: sensor("voltage") },
-      { name: `phase_${n5}_power`, selector: sensor("power") },
-      { name: `phase_${n5}_name`, selector: { text: {} } }
-    ]
-  });
+function topSchema(text) {
+  return [layoutField(LAYOUTS, text), { name: "title", selector: { text: {} } }, { name: "icon", selector: { icon: {} } }];
+}
+function phaseSchema(layout) {
   return [
-    { name: "title", selector: { text: {} } },
-    { name: "icon", selector: { icon: {} } },
-    {
-      name: "phase_count",
-      required: true,
-      selector: {
-        select: { mode: "dropdown", options: [1, 2, 3].map((n5) => ({ value: String(n5), label: text(`editor.phase_count_${n5}`) })) }
-      }
-    },
-    ...Array.from({ length: count }, (_2, i5) => phase(i5 + 1)),
+    { name: "current", required: true, selector: sensor("current") },
+    ...layout === "full" ? [{ name: "voltage", selector: sensor("voltage") }] : [],
     { name: "power", selector: sensor("power") },
-    { name: "fuse", selector: { number: { min: 1, max: 1e3, mode: "box", unit_of_measurement: "A" } } },
-    { name: "nominal_voltage", selector: { number: { min: 1, max: 1e3, mode: "box", unit_of_measurement: "V" } } },
-    { name: "hours_to_show", selector: { number: { min: 1, max: 168, mode: "box", unit_of_measurement: "h" } } },
-    { name: "show_range", selector: { boolean: {} } },
-    { type: "expandable", name: "layout_section", flatten: true, schema: rowStepSchema(config, text) }
+    { name: "name", selector: { text: {} } }
   ];
 }
-function formData(config) {
-  const { phases, ...rest } = rowStepData(config);
-  const data = {
-    fuse: DEFAULT_FUSE,
-    nominal_voltage: DEFAULT_NOMINAL_VOLTAGE,
-    hours_to_show: DEFAULT_HOURS,
-    show_range: true,
-    ...rest,
-    phase_count: String(phases?.length || 1)
-  };
-  (phases ?? []).forEach((phase, i5) => {
-    for (const field of PHASE_FIELDS) data[`phase_${i5 + 1}_${field}`] = phase[field];
-  });
-  return data;
+function restSchema(layout, text) {
+  const box = (unit, max) => ({ number: { min: 1, max, mode: "box", unit_of_measurement: unit } });
+  return [
+    { name: "total_power", selector: sensor("power") },
+    { name: "fuse", selector: box("A", 1e3) },
+    ...layout === "full" ? [{ name: "nominal_voltage", selector: box("V", 1e3) }] : [],
+    { name: "hours_to_show", selector: box("h", 168) },
+    ...layout === "full" ? [{ name: "show_range", selector: { boolean: {} } }] : [],
+    ...layout === "compact" ? [dropdown("compact_chart", ["phases", "total"], text)] : [],
+    interactionsSection()
+  ];
 }
-function configOf(data) {
-  const count = Math.min(3, Math.max(1, Number(data.phase_count) || 1));
-  const empty = (value) => value === void 0 || value === null || String(value) === "";
-  const phases = [];
-  for (let n5 = 1; n5 <= count; n5++) {
-    const phase = {};
-    for (const field of PHASE_FIELDS) {
-      const value = data[`phase_${n5}_${field}`];
-      if (!empty(value)) phase[field] = value;
-    }
-    phases.push({ current: "", ...phase });
-  }
-  const config = { ...data, phases };
-  for (const key of Object.keys(config)) if (/^phase_/.test(key)) delete config[key];
-  const defaults = {
-    fuse: DEFAULT_FUSE,
-    nominal_voltage: DEFAULT_NOMINAL_VOLTAGE,
-    hours_to_show: DEFAULT_HOURS,
-    show_range: true
-  };
-  for (const [key, value] of Object.entries(defaults)) if (config[key] === value) delete config[key];
+var DEFAULTS = {
+  layout: "full",
+  fuse: DEFAULT_FUSE,
+  nominal_voltage: DEFAULT_NOMINAL_VOLTAGE,
+  hours_to_show: DEFAULT_HOURS,
+  show_range: true,
+  compact_chart: "phases"
+};
+var empty = (value) => value === void 0 || value === null || String(value) === "";
+function formData(config) {
+  const { power, ...rest } = config;
+  return { ...DEFAULTS, ...rest, total_power: power };
+}
+function configOf(data, phases) {
+  const { total_power: power, ...rest } = data;
+  const config = { ...rest, power, phases };
+  for (const [key, value] of Object.entries(DEFAULTS)) if (config[key] === value) delete config[key];
   for (const key of ["icon", "power", "fuse", "nominal_voltage", "hours_to_show"]) if (empty(config[key])) delete config[key];
   if (config.title == null) delete config.title;
-  return tidyRowStep(config);
+  return config;
+}
+function tidyPhase(phase) {
+  const kept = Object.fromEntries(Object.entries(phase).filter(([, value]) => !empty(value)));
+  return { current: "", ...kept };
 }
 var ElectricityMeterCardEditor = class extends i4 {
   constructor() {
     super(...arguments);
     this.config = { type: "custom:electricity-meter-card", phases: [] };
-    this.valueChanged = (event) => {
-      const value = event.detail.value;
-      const clicked = value.phase_count !== String(this.config.phases?.length || 1);
-      this.config = { ...configOf(value), type: this.config.type };
-      window.clearTimeout(this.pending);
-      if (clicked) this.send();
-      else this.pending = window.setTimeout(() => this.send(), TYPING_MS);
-    };
-  }
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    if (this.pending !== void 0) this.send();
+    this.typing = new Typing(this, () => this.send());
   }
   setConfig(config) {
-    this.config = { ...config };
+    this.config = { ...config, phases: [...config.phases ?? []] };
+  }
+  get layoutName() {
+    return this.config.layout ?? "full";
   }
   render() {
     if (!this.hass) return A;
-    return b2`<ha-form
-            .hass=${this.hass}
-            .data=${formData(this.config)}
-            .schema=${schema(this.config, (key) => this.text(key))}
-            .computeLabel=${(entry) => this.label(entry.name)}
-            .computeHelper=${(entry) => this.helper(entry.name)}
-            @value-changed=${this.valueChanged}
-        ></ha-form>`;
+    const text = (key) => this.text(key);
+    const form = (schema) => b2`<ha-form
+                .hass=${this.hass}
+                .data=${formData(this.config)}
+                .schema=${schema}
+                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+                .computeHelper=${(entry) => helperOf(text, entry.name)}
+                @value-changed=${this.valueChanged}
+            ></ha-form>`;
+    return b2`${form(topSchema(text))} ${this.phaseList()} ${form(restSchema(this.layoutName, text))}`;
+  }
+  /** The phases, each a row that opens its sensors under it. A fourth can't be added. */
+  phaseList() {
+    const phases = this.config.phases ?? [];
+    const row = (phase, index) => {
+      const open = this.open === index;
+      return {
+        icon: "mdi:sine-wave",
+        title: phase.name || `L${index + 1}`,
+        sub: phase.current || this.text("editor.current_missing"),
+        open,
+        toggle: () => this.open = open ? void 0 : index,
+        tools: editorTools(
+          index,
+          phases.length,
+          { up: this.text("editor.move_up"), down: this.text("editor.move_down"), remove: this.text("editor.remove") },
+          (by) => this.movePhase(index, by),
+          () => this.removePhase(index)
+        ),
+        form: () => b2`<ha-form
+                        .hass=${this.hass}
+                        .data=${phase}
+                        .schema=${phaseSchema(this.layoutName)}
+                        .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+                        @value-changed=${(event) => this.setPhase(index, event.detail.value)}
+                    ></ha-form>`
+      };
+    };
+    return b2`<div class=${phases.length >= MAX_PHASES ? "full-list" : ""}>
+            ${editorList(
+      phases.map(row),
+      { heading: this.text("editor.phases"), none: this.text("editor.phases_none"), add: this.text("editor.phase_add") },
+      () => this.addPhase()
+    )}
+        </div>`;
+  }
+  setPhase(index, value) {
+    const phases = [...this.config.phases ?? []];
+    const before = phases[index];
+    phases[index] = tidyPhase(value);
+    this.commit({ ...this.config, phases }, typedOnly(phases[index], before, ["name"]));
+  }
+  movePhase(index, by) {
+    const phases = [...this.config.phases ?? []];
+    const target = index + by;
+    if (target < 0 || target >= phases.length) return;
+    [phases[index], phases[target]] = [phases[target], phases[index]];
+    if (this.open === index) this.open = target;
+    else if (this.open === target) this.open = index;
+    this.commit({ ...this.config, phases });
+  }
+  removePhase(index) {
+    const phases = (this.config.phases ?? []).filter((_2, i5) => i5 !== index);
+    if (this.open === index) this.open = void 0;
+    else if (this.open !== void 0 && this.open > index) this.open -= 1;
+    this.commit({ ...this.config, phases });
+  }
+  addPhase() {
+    const phases = this.config.phases ?? [];
+    if (phases.length >= MAX_PHASES) return;
+    this.open = phases.length;
+    this.commit({ ...this.config, phases: [...phases, { current: "" }] });
+  }
+  valueChanged(event) {
+    const config = configOf(event.detail.value, this.config.phases ?? []);
+    this.commit({ ...config, type: this.config.type }, typedOnly(config, this.config, ["title"]));
+  }
+  commit(config, typed = false) {
+    this.config = config;
+    this.typing.changed(typed);
   }
   send() {
-    window.clearTimeout(this.pending);
-    this.pending = void 0;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }));
-  }
-  label(name) {
-    const field = /^phase_\d_(\w+)$/.exec(name);
-    if (field) return this.text(`editor.${field[1]}`);
-    const section = /^phase_(\d)$/.exec(name);
-    if (section) return this.text("editor.phase").replace("{number}", section[1]);
-    return this.text(`editor.${name === "power" ? "total_power" : name}`);
-  }
-  helper(name) {
-    const key = `editor.${name === "power" ? "total_power" : name}_helper`;
-    const helper = this.text(key);
-    return helper === key ? void 0 : helper;
-  }
-  language() {
-    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
   }
   text(key) {
     return translate(this.language(), key);
   }
+  language() {
+    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
+  }
 };
+ElectricityMeterCardEditor.styles = [
+  editorListStyle,
+  i`
+            /* Three phases are the most a meter has. */
+            .full-list .editor-add {
+                display: none;
+            }
+        `
+];
 __decorateClass([
   n4({ attribute: false })
 ], ElectricityMeterCardEditor.prototype, "hass", 2);
 __decorateClass([
   r5()
 ], ElectricityMeterCardEditor.prototype, "config", 2);
+__decorateClass([
+  r5()
+], ElectricityMeterCardEditor.prototype, "open", 2);
 ElectricityMeterCardEditor = __decorateClass([
   t3("electricity-meter-card-editor")
 ], ElectricityMeterCardEditor);
 
-// src/layout.ts
-function heldHeight(config, layout) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout === "grid" && typeof rows === "number") return { px: rows * ROW_PX - ROW_GAP_PX, upTo: false };
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) return { px: config.height, upTo: false };
-  if (mode === "max" && config.max_height) return { px: config.max_height, upTo: true };
-  return void 0;
+// src/actions.ts
+var HOLD_MS = 500;
+var DOUBLE_TAP_MS = 250;
+function hasAction(action) {
+  return action !== void 0 && action.action !== "none";
 }
-function chartGrowth(toNumbers, spare) {
-  const each = toNumbers.length ? Math.floor(spare / toNumbers.length) : 0;
-  const rest = spare - each * toNumbers.length;
-  return toNumbers.map((own, i5) => Math.floor(own + each + (i5 === toNumbers.length - 1 ? rest : 0) + 0.01));
+function isTappable(config) {
+  return config.tap_action === void 0 || hasAction(config.tap_action);
 }
+var GestureDetector = class {
+  constructor(config, fire) {
+    this.config = config;
+    this.fire = fire;
+    this.held = false;
+  }
+  pointerDown(event) {
+    this.held = false;
+    clearTimeout(this.holdTimer);
+    if (event.button === 0 && hasAction(this.config()?.hold_action)) {
+      this.holdTimer = setTimeout(() => {
+        this.held = true;
+        this.fire("hold");
+      }, HOLD_MS);
+    }
+  }
+  pointerUp() {
+    clearTimeout(this.holdTimer);
+  }
+  click() {
+    if (this.held) {
+      this.held = false;
+      return;
+    }
+    if (!hasAction(this.config()?.double_tap_action)) {
+      this.fire("tap");
+      return;
+    }
+    if (this.tapTimer !== void 0) {
+      clearTimeout(this.tapTimer);
+      this.tapTimer = void 0;
+      this.fire("double_tap");
+      return;
+    }
+    this.tapTimer = setTimeout(() => {
+      this.tapTimer = void 0;
+      this.fire("tap");
+    }, DOUBLE_TAP_MS);
+  }
+  dispose() {
+    clearTimeout(this.holdTimer);
+    clearTimeout(this.tapTimer);
+    this.tapTimer = void 0;
+  }
+};
+
+// src/look.ts
+var lookHeader = /* @__PURE__ */ (() => i`
+    .look-header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        min-width: 0;
+    }
+
+    .look-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 20px;
+        line-height: 24px;
+        font-weight: 400;
+        color: var(--primary-text-color);
+    }
+
+    /* Flex boxes without a line height: an inline icon's line box sits it below the disc's centre. */
+    .look-disc {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 0;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--look-state, var(--secondary-text-color)) 16%, transparent);
+        color: var(--look-state, var(--state-icon-color, var(--secondary-text-color)));
+        --mdc-icon-size: 20px;
+    }
+
+    .look-disc ha-icon {
+        display: flex;
+    }
+
+    /* The title's 24 px line ends 4 px above the row's end, so this line starts 2 px under it. */
+    .look-sub {
+        flex: none;
+        min-width: 0;
+        margin-top: -2px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
+    }
+
+    /* Indented to the title: the disc and the gap. */
+    .look-header:has(.look-disc) + .look-sub {
+        padding-inline-start: 40px;
+    }
+`)();
+var lookLine = /* @__PURE__ */ (() => i`
+    .look-line {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        box-sizing: border-box;
+        height: 56px;
+        padding: 12px;
+    }
+
+    /* A line inside a card of 56 px, rather than the card itself, has what the card's border leaves, or it runs past the
+       card's inside and its content sits below the middle. */
+    .look-line.look-line-inset {
+        height: calc(56px - 2 * var(--ha-card-border-width, 1px));
+    }
+
+    .look-line-main {
+        flex: 0 1 auto;
+        min-width: 0;
+        font-size: 16px;
+        line-height: 24px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Its basis is 0, so the main text has the first claim on the room. The words and the icons lie in one cell, the
+       hidden one keeping its width, so each can be measured whichever is shown. */
+    .look-line-rest {
+        flex: 1 1 0;
+        min-width: 0;
+        display: grid;
+        justify-items: end;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+    }
+
+    .look-rest-long,
+    .look-rest-short {
+        grid-area: 1 / 1;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .look-rest-short {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-long,
+    .look-fit-none .look-rest-long {
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-short {
+        visibility: visible;
+    }
+
+    .look-rest-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-item ha-icon {
+        display: flex;
+    }
+
+    /* A part that is only an icon, in the words before the rest. */
+    .look-rest-icon {
+        display: inline-flex;
+        vertical-align: -3px;
+        margin-inline-end: 6px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-short .look-rest-icon {
+        margin-inline-end: 0;
+    }
+
+    /* Hidden but still laid out, out of the flow at the row's end, so measureLine() can read the room it needs. */
+    .look-line-iconic .look-line-label {
+        position: absolute;
+        inset-inline-end: 0;
+        visibility: hidden;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+`)();
+var lookPlot = /* @__PURE__ */ (() => i`
+    .look-plot {
+        position: relative;
+        box-sizing: border-box;
+        overflow: hidden;
+        border: 1px solid var(--plot-border, color-mix(in srgb, var(--secondary-text-color) 22%, transparent));
+        border-radius: var(--plot-radius, 7px);
+        background: var(--plot-ground, color-mix(in srgb, var(--secondary-text-color) 6%, transparent));
+    }
+
+    .look-plate {
+        position: absolute;
+        padding: 0 3px;
+        border-radius: 3px;
+        font-size: 10.5px;
+        line-height: 15px;
+        white-space: nowrap;
+        color: var(--secondary-text-color);
+        background: color-mix(in srgb, var(--card-background-color, #fff) 85%, transparent);
+        pointer-events: none;
+    }
+
+    .look-plate.look-legend {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 5px;
+        font-size: 11px;
+        line-height: 18px;
+    }
+
+    .look-axis-in {
+        position: absolute;
+        inset: auto 3px 3px;
+        height: 15px;
+        pointer-events: none;
+    }
+
+    .look-axis-in > .look-plate {
+        bottom: 0;
+        transform: translateX(-50%);
+    }
+
+    .look-axis-in > .look-plate:first-child {
+        transform: none;
+    }
+
+    .look-axis-in > .look-plate:last-child {
+        transform: translateX(-100%);
+    }
+`)();
+var lookTip = /* @__PURE__ */ (() => i`
+    .look-tip {
+        position: absolute;
+        z-index: 2;
+        box-sizing: border-box;
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+        background: var(--card-background-color, #fff);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        color: var(--primary-text-color);
+        font-size: 11px;
+        line-height: 15px;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+
+    .look-tip[hidden] {
+        display: none;
+    }
+`)();
 
 // src/electricity-meter-card.ts
 console.info(
   `%c  ELECTRICITY-METER-CARD 
-%c  ${"1.0.1"}    `,
+%c  ${"2.0.0"}    `,
   "color: orange; font-weight: bold; background: black",
   "color: white; font-weight: bold; background: dimgray"
 );
@@ -1084,36 +1630,31 @@ registry.customCards.push({
 });
 var REFETCH_SHORT_MS = 5 * 6e4;
 var REFETCH_LONG_MS = 15 * 6e4;
-var PLOT_PX = 58;
-var HEADER_PX = 28 + 8 + 26;
-var PHASE_EDGE_PX = 8 + 1 + 8;
-var NAME_CURRENT_PX = 20 + 2 + 25;
-var LINE_PX = 16;
-var VOLTAGE_PX = 7 + 8 + 3 + 15;
-var AXIS_PX = 2 + 14;
-var PADDING_PX = 12 + 14 + 2;
-var COMPACT_HEADER_PX = 28 + 8 + 8;
-var COMPACT_PLOT_PX = 46;
-var COMPACT_CHIPS_PX = 8 + 26;
-var px = (value) => parseFloat(value) || 0;
-var CARD_PARTS = [".hd", ".total", ".phase"].map((part) => `:scope > ${part}`).join(", ");
+var REMOVED_OPTIONS = ["height_mode", "max_height", "row_step"];
+var NARROW_PX = 400;
+var PLATE_GAP = 6;
+var TIP_GAP = 6;
+var TIP_EDGE = 4;
+var MAX_ICON = "mdi:format-vertical-align-top";
 var ElectricityMeterCard = class extends i4 {
   constructor() {
     super(...arguments);
     this.periods = /* @__PURE__ */ new Map();
+    this.narrow = false;
+    this.titleFits = true;
+    this.legendFits = true;
     this.periodsFor = "";
-    this.filled = 0;
-    this.grow = "";
     this.fetchedFor = "";
     this.fetchedAt = 0;
     this.fetching = false;
+    this.gestures = /* @__PURE__ */ new Map();
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
     this.tapElsewhere = (event) => {
       const plots = [...this.renderRoot.querySelectorAll(".plot")];
       if (!event.composedPath().some((target) => plots.includes(target))) this.hideTip();
     };
     this.hideTip = () => {
-      for (const part of this.renderRoot.querySelectorAll("ha-card > .tip, ha-card > .marker")) part.hidden = true;
+      for (const part of this.renderRoot.querySelectorAll("ha-card > .look-tip, ha-card > .marker")) part.hidden = true;
     };
   }
   static getConfigElement() {
@@ -1132,59 +1673,48 @@ var ElectricityMeterCard = class extends i4 {
     return { phases: (ids.length ? ids : [""]).map((current) => ({ current })) };
   }
   setConfig(config) {
+    const lang = browserLanguage();
+    const removed = REMOVED_OPTIONS.filter((option) => config && option in config);
+    if (removed.length) throw new Error(translate(lang, "common.removed_options").replace("{options}", removed.join(", ")));
     const phases = config?.phases;
     const number = (value) => value == null || typeof value === "number" && Number.isFinite(value) && value > 0;
     if (!config || !Array.isArray(phases) || phases.length < 1 || phases.length > 3 || // A phase whose current sensor is still to be picked, as in the editor, shows no reading rather than an error.
-    phases.some((phase) => !phase || typeof phase.current !== "string") || !number(config.fuse) || !number(config.nominal_voltage) || !number(config.hours_to_show)) {
-      throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
+    phases.some((phase) => !phase || typeof phase.current !== "string") || !number(config.fuse) || !number(config.nominal_voltage) || !number(config.hours_to_show) || !number(config.rows) || !number(config.height) || config.layout !== void 0 && !LAYOUTS.includes(config.layout) || config.compact_chart !== void 0 && !["phases", "total"].includes(config.compact_chart)) {
+      throw new Error(translate(lang, "common.invalid_configuration"));
     }
-    if (!validHeight(config)) throw new Error(translate(browserLanguage(), "common.invalid_height"));
-    if (!validRowStep(config)) throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
     this.config = { ...config, phases: phases.map((phase) => ({ ...phase })) };
   }
-  /**
-   * The card's height in 50 px units, unrounded. Home Assistant's layout editor turns it into the rows it sets when fit to
-   * content is turned off (`ceil((size × 50 + 8) / 64)`, its compute-card-grid-size.ts), so the size of the rows the card
-   * fills gives exactly those rows. Rounded up, 430 px became 450 and a row more. A pixel less, as 440 / 50 × 50 is a
-   * hair over 440 in floating point, which its ceil also takes for a row more.
-   */
-  getCardSize() {
-    return (this.drawnHeight() - 1) / 50;
+  get layoutName() {
+    return this.config?.layout ?? "full";
   }
-  /**
-   * The height the card is drawn at: held, its own height, never lower than its layout needs, or growing up to a limit, its
-   * content's up to that limit.
-   */
-  drawnHeight() {
-    const held = heldHeight(this.config ?? {}, this.layout);
-    if (this.compact) return held.upTo ? this.compactHeight() : Math.max(held.px, this.compactHeight());
-    const content = this.filled || filledHeight(this.fullHeight(), this.config ?? {});
-    return held && !held.upTo ? held.px : Math.min(content, held?.px ?? Infinity);
+  /** The rows the layout tab sets in a sections view, or `rows` in YAML elsewhere. */
+  get givenRows() {
+    const rows = this.config?.grid_options?.rows;
+    if (this.layout === "grid" && typeof rows === "number") return rows;
+    return this.config?.rows;
+  }
+  get rows() {
+    return rowsOf(this.layoutName, this.config?.phases ?? [], this.givenRows, this.hasTotal);
+  }
+  /** A `height` in pixels, raised to what the content needs, while the layout tab's rows don't hold the card. The line has none. */
+  get pixels() {
+    const height = this.config?.height;
+    if (height === void 0 || this.layoutName === "line") return void 0;
+    if (this.layout === "grid" && typeof this.config?.grid_options?.rows === "number") return void 0;
+    return Math.max(height, leastHeight(this.layoutName, this.config?.phases ?? [], this.hasTotal));
+  }
+  /** The card's height in pixels: a `height`, or its rows. */
+  get heightPx() {
+    return this.pixels ?? heightOf(this.rows);
+  }
+  /** The card's height in 50 px units, as Home Assistant counts it, a pixel less so its own rounding takes no row more. */
+  getCardSize() {
+    return (this.heightPx - 1) / 50;
   }
   getGridOptions() {
-    return { columns: 12, min_columns: 12, rows: "auto", min_rows: gridMinRows(this.compactHeight()) };
-  }
-  /** Whether the card is held lower than its full layout needs, so it shows its compact layout. */
-  get compact() {
-    const held = heldHeight(this.config ?? {}, this.layout);
-    return held !== void 0 && held.px < this.fullHeight();
-  }
-  /** The height the layout shown needs, from the configuration alone. */
-  minimumHeight() {
-    return this.compact ? this.compactHeight() : this.fullHeight();
-  }
-  /** The compact layout's height from its configuration alone, with its chart at its own height. */
-  compactHeight() {
-    return PADDING_PX + COMPACT_HEADER_PX + (this.totalPower ? 8 + COMPACT_PLOT_PX : 0) + COMPACT_CHIPS_PX;
-  }
-  /** The full layout's height from its configuration alone, with no room left over given to the charts. */
-  fullHeight() {
-    const phases = this.config?.phases ?? [];
-    return phases.reduce((sum, phase, i5) => {
-      const numbers = NAME_CURRENT_PX + (phase.power ? LINE_PX : 0) + LINE_PX;
-      const side = PLOT_PX + (phase.voltage ? VOLTAGE_PX : 0) + (i5 === phases.length - 1 ? AXIS_PX : 0);
-      return sum + PHASE_EDGE_PX + Math.max(numbers, side);
-    }, PADDING_PX + HEADER_PX);
+    if (this.layoutName === "line") return { columns: 12, min_columns: 12, rows: 1, min_rows: 1, max_rows: 1 };
+    const { least, preferred } = rowRange(this.layoutName, this.config?.phases ?? [], this.hasTotal);
+    return { columns: 12, min_columns: 12, rows: this.pixels === void 0 ? preferred : rowsFor(this.pixels), min_rows: least };
   }
   get fuse() {
     return this.config?.fuse ?? DEFAULT_FUSE;
@@ -1195,9 +1725,20 @@ var ElectricityMeterCard = class extends i4 {
   get hours() {
     return this.config?.hours_to_show ?? DEFAULT_HOURS;
   }
+  get maxKw() {
+    return maxPower(this.config?.phases.length ?? 1, this.fuse, this.nominal);
+  }
   /** The total power's sensor: the configured one, or with one phase that phase's power. */
   get totalPower() {
-    return this.config?.power || (this.config?.phases.length === 1 ? this.config.phases[0].power : void 0);
+    return this.config ? totalPowerOf(this.config) : void 0;
+  }
+  /** Whether there is a total power to show. Without one the card leaves the total out and charts the phases' currents. */
+  get hasTotal() {
+    return hasTotal(this.config?.phases ?? [], this.config?.power);
+  }
+  /** Whether the compact chart stacks the phases' power, as `stackedOf` has it. */
+  get stacked() {
+    return this.config ? stackedOf(this.config) : false;
   }
   get watched() {
     const phases = this.config?.phases ?? [];
@@ -1219,6 +1760,7 @@ var ElectricityMeterCard = class extends i4 {
     document.removeEventListener("pointerdown", this.tapElsewhere, true);
     this.resizes?.disconnect();
     cancelAnimationFrame(this.frame ?? 0);
+    for (const gestures of this.gestures.values()) gestures.dispose();
   }
   shouldUpdate(changed) {
     if (changed.size > 1 || !changed.has("hass")) return true;
@@ -1226,11 +1768,9 @@ var ElectricityMeterCard = class extends i4 {
     if (!old || !this.hass || old.language !== this.hass.language) return true;
     return this.watched.some((entity) => old.states[entity] !== this.hass.states[entity]) || !this.fetchedFor;
   }
-  /** The sensors whose statistics the card shows, comma-separated. */
+  /** The sensors whose statistics the layout shows, comma-separated. */
   get statisticIds() {
-    const phases = this.config?.phases ?? [];
-    const voltage = (p3) => this.compact ? void 0 : p3.voltage;
-    return [...phases.flatMap((p3) => [p3.current, voltage(p3)]), this.totalPower].filter(Boolean).join(",");
+    return this.config ? statisticIdsOf(this.config, this.layoutName).join(",") : "";
   }
   /** What the statistics are fetched for: the sensors and the window. */
   get fetchKey() {
@@ -1244,7 +1784,7 @@ var ElectricityMeterCard = class extends i4 {
     if (!this.hass || !this.config) return;
     if (this.fetchKey !== this.fetchedFor && !this.fetching) void this.fetchPeriods(this.fetchKey, this.statisticIds);
   }
-  /** The recorder's mean, lowest and highest value of each current, voltage and the total power over the window. */
+  /** The recorder's mean, lowest and highest value of each sensor shown over the window. */
   async fetchPeriods(key, ids) {
     if (!this.hass) return;
     if (!ids) {
@@ -1280,112 +1820,108 @@ var ElectricityMeterCard = class extends i4 {
   }
   measureSoon() {
     cancelAnimationFrame(this.frame ?? 0);
-    this.frame = requestAnimationFrame(() => this.fillRows());
+    this.frame = requestAnimationFrame(() => this.measure());
   }
   /**
-   * Each chart first grows to its phase's numbers, where they are taller than the chart and what is under it, so a phase
-   * has no empty room beside its numbers. In a sections view whose rows are left automatic, the card then takes the whole
-   * rows its content needs, or the half rows with `row_step: half`. Held to rows set in the layout tab or to a height, it
-   * has all the room it is held to beyond its content, as the charts are the part that grows to fill a held card. That
-   * room is shared between the charts.
+   * The card's width decides its padding, in the line whether the title fits whole, and in the compact chart whether the
+   * legend fits beside the window, where the phases' chips name the colours anyway. Neither is taken out, so each keeps
+   * its width while measured and the card doesn't switch back and forth.
    */
-  fillRows() {
+  measure() {
     const card = this.renderRoot.querySelector("ha-card");
-    if (!card || !card.clientWidth || !this.config) return;
-    if (this.compact) {
-      if (this.filled) this.filled = 0;
-      if (this.grow) this.grow = "";
-      return;
+    if (!card || !card.offsetWidth) return;
+    const narrow = card.offsetWidth < NARROW_PX;
+    if (narrow !== this.narrow) this.narrow = narrow;
+    const title = card.querySelector(".line-title");
+    const fits = !title || title.scrollWidth <= title.clientWidth;
+    if (fits !== this.titleFits) this.titleFits = fits;
+    const legend = card.querySelector(".key-legend");
+    if (legend) {
+      const plot = legend.closest(".plot");
+      const scale = plot.querySelector(".scale");
+      const windowPlate = plot.querySelector(".window");
+      const room = plot.clientWidth - scale.offsetLeft - scale.offsetWidth - 2 * PLATE_GAP - 3;
+      const legendFits = windowPlate.offsetWidth + PLATE_GAP + legend.offsetWidth <= room;
+      if (legendFits !== this.legendFits) this.legendFits = legendFits;
     }
-    const scale = drawnScale(card);
-    const style = getComputedStyle(card);
-    let content = px(style.borderTopWidth) + px(style.borderBottomWidth) + px(style.paddingTop) + px(style.paddingBottom);
-    const parts = [...card.querySelectorAll(CARD_PARTS)];
-    const growth = [];
-    for (const part of parts) {
-      const partStyle = getComputedStyle(part);
-      let height = part.getBoundingClientRect().height / scale;
-      if (part.classList.contains("phase")) {
-        const numbers = part.querySelector(".now").getBoundingClientRect().height / scale;
-        const side = part.querySelector(".side").getBoundingClientRect().height / scale;
-        const plot = part.querySelector(".plot").getBoundingClientRect().height / scale;
-        const sideOwn = side - (plot - PLOT_PX);
-        const own = Math.max(numbers, sideOwn);
-        height += own - Math.max(numbers, side);
-        growth.push(own - sideOwn);
-      }
-      content += px(partStyle.marginTop) + height + px(partStyle.marginBottom);
-    }
-    content += Math.max(0, parts.length - 1) * px(style.rowGap);
-    const limit = fillLimit(this.config, this.layout, this.minimumHeight());
-    const held = !limit && Boolean(filledStyle(this.config, this.layout, this.minimumHeight(), 0));
-    const filled = limit ? filledHeight(content, this.config, limit) : 0;
-    const spare = limit ? spareRoom(filled, content) : held ? spareRoom(card.getBoundingClientRect().height / scale, content) : 0;
-    const grow = chartGrowth(growth, spare).join(",");
-    if (filled !== this.filled) this.filled = filled;
-    if (grow !== this.grow) this.grow = grow;
-  }
-  cardStyle() {
-    const held = heldHeight(this.config, this.layout);
-    if (this.compact) return held.upTo ? `max-height: ${held.px}px` : `height: ${this.drawnHeight()}px`;
-    const style = filledStyle(this.config, this.layout, this.minimumHeight(), this.filled);
-    const rows = this.layout === "grid" && held && !held.upTo ? `min-height: ${held.px}px` : "";
-    return [style, rows].filter(Boolean).join("; ");
   }
   render() {
     if (!this.config || !this.hass) return A;
+    const style = `height: ${this.heightPx}px`;
+    const narrow = this.narrow ? "narrow" : "";
+    if (this.layoutName === "line") return this.line();
     const now = Date.now();
     const start = now - this.hours * 36e5;
     const phases = this.config.phases;
-    if (this.compact) {
-      return b2`<ha-card class="compact" style=${this.cardStyle()}>
-                ${this.header(phases, true)} ${this.totalPower ? this.totalChart(start, now) : A}
+    if (this.layoutName === "compact") {
+      return b2`<ha-card class="compact ${narrow}" style=${style}>
+                ${this.header()}
+                ${this.hasTotal ? b2`${this.totalBar(false)} ${this.totalChart(start, now)}` : this.currentChart(start, now)}
                 <div class="chips">${phases.map((phase, index) => this.chip(phase, index))}</div>
-                <div class="marker" hidden></div>
-                <div class="tip" role="tooltip" hidden></div>
+                ${this.popup()}
             </ha-card>`;
     }
-    return b2`<ha-card style=${this.cardStyle()}>
-            ${this.header(phases)} ${phases.map((phase, index) => this.phase(phase, index, index === phases.length - 1, start, now))}
-            <div class="marker" hidden></div>
-            <div class="tip" role="tooltip" hidden></div>
+    return b2`<ha-card class="full ${narrow}" style=${style}>
+            ${this.header()} ${this.hasTotal ? this.totalBar(true) : A}
+            ${phases.map((phase, index) => this.phase(phase, index, index === phases.length - 1, start, now))} ${this.popup()}
         </ha-card>`;
   }
-  /** The title, the total power and its bar against the most the fuse allows, with its maximum under it but in the compact layout, whose chart says it. */
-  header(phases, compact = false) {
+  popup() {
+    return b2`<div class="marker" hidden></div>
+            <div class="look-tip" role="tooltip" hidden></div>`;
+  }
+  /** The total power now: the total sensor's, or with none the phases' power added up when every phase has one. */
+  total() {
     const states = this.hass.states;
-    const total = this.totalPower ? reading(states[this.totalPower], "power") : phases.every((p3) => p3.power) ? phases.reduce((sum, p3) => {
+    const phases = this.config.phases;
+    if (this.totalPower) return reading(states[this.totalPower], "power");
+    if (!phases.every((p3) => p3.power)) return null;
+    return phases.reduce((sum, p3) => {
       const value = reading(states[p3.power], "power");
       return sum === null || value === null ? null : sum + value;
-    }, 0) : null;
-    const max = maxPower(phases.length, this.fuse, this.nominal);
+    }, 0);
+  }
+  /** The title, its icon in a disc, and the total power at the right, which opens the total power's sensor. */
+  header() {
+    const total = this.total();
+    const title = (this.config.title ?? this.text("common.title")).trim();
+    const icon = this.config.icon || "mdi:transmission-tower";
+    return b2`<div class="look-header">
+            <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>
+            <span class="look-title" title=${title}>${title}</span>
+            ${this.hasTotal ? this.tappable(
+      this.totalPower,
+      b2`<span class="big">${total === null ? "\u2013" : this.number(total, 2)}<small>kW</small></span>`,
+      "total-now"
+    ) : A}
+        </div>`;
+  }
+  /** The total's bar against the most the fuse allows, its maximum as a tick, and in the full layout its labels under it. */
+  totalBar(labels) {
+    const total = this.total();
+    const max = this.maxKw;
     const peak = this.totalPower ? peakOf(this.series(this.totalPower)) : void 0;
     const top = Math.max(peak?.max ?? 0, total ?? 0);
-    const title = this.config.title ?? this.text("common.title");
-    return b2`<div class="hd">
-                <div class="hd-title">
-                    <ha-icon icon=${this.config.icon || "mdi:transmission-tower"}></ha-icon>
-                    <span title=${title}>${title}</span>
+    return b2`<div class="total">
+            <div class="meter">
+                <div class="clip">
+                    <div class="fill ${total === null ? "" : level(total, max)}" style="width: ${this.fillSize(total, max)}"></div>
                 </div>
-                <div class="hd-total">${total === null ? "\u2013" : this.number(total, 2)}<small>kW</small></div>
+                ${peak ? b2`<div class="tick ${level(top, max)}" style="left: ${this.fillSize(top, max)}"></div>` : A}
             </div>
-            <div class="total">
-                <div class="hbar">
-                    <div class="clip">
-                        <div class="fill ${total === null ? "" : level(total, max)}" style="width: ${this.fillSize(total, max)}"></div>
-                    </div>
-                    ${peak ? b2`<div class="tick" style="left: ${this.fillSize(top, max)}"></div>` : A}
-                </div>
-                ${compact ? A : b2`<div class="labels">
-                              <span>
-                                  ${peak ? this.format("common.peak_total", {
+            ${labels ? b2`<div class="labels">
+                          <span
+                              >${peak ? b2`${this.maxIcon()}${this.format("common.peak_total", {
       power: `${this.number(top, 1)} kW`,
       time: this.time(peak.max >= (total ?? 0) ? peak.start : Date.now())
-    }) : A}
-                              </span>
-                              <span>${this.number(max, 1)} kW</span>
-                          </div>`}
-            </div>`;
+    })}` : A}</span
+                          >
+                          <span>${this.number(max, 1)} kW</span>
+                      </div>` : A}
+        </div>`;
+  }
+  maxIcon() {
+    return b2`<ha-icon class="max-icon" icon=${MAX_ICON}></ha-icon>`;
   }
   phase(phase, index, last, start, now) {
     const states = this.hass.states;
@@ -1393,17 +1929,19 @@ var ElectricityMeterCard = class extends i4 {
     const power = phase.power ? reading(states[phase.power], "power") : null;
     const currents = this.series(phase.current);
     const top = Math.max(peakOf(currents)?.max ?? 0, current ?? 0);
+    const topLevel = level(top, this.fuse);
+    const powerTop = phase.power ? Math.max(peakOf(this.series(phase.power))?.max ?? 0, power ?? 0) : null;
     const name = phase.name || `L${index + 1}`;
-    const grow = Number(this.grow.split(",")[index]) || 0;
-    return b2`<div class="phase" style="--em-phase: var(--em-phase-${index + 1}); --em-grow: ${grow}px">
-            <div class="now">
-                <div class="name">${name}</div>
-                <div class="current ${current === null ? "" : level(current, this.fuse)}">
-                    ${current === null ? "\u2013" : `${this.number(current, 1)} A`}
-                </div>
-                ${power === null ? A : b2`<div class="sub">${this.power(power)}</div>`}
-                ${currents.length || current !== null ? b2`<div class="sub">${this.format("common.peak_phase", { current: `${this.number(top, 1)} A` })}</div>` : A}
-            </div>
+    const peaks = currents.length || current !== null;
+    const numbers = b2`<span class="name" title=${name}><span class="name-text">${name}</span></span>
+            <span class="current ${current === null ? "" : level(current, this.fuse)}"
+                >${current === null ? "\u2013" : `${this.number(current, 1)} A`}</span
+            >
+            ${power === null ? A : b2`<span class="sub">${this.power(power)}</span>`}
+            ${peaks ? b2`<span class="sub peak ${topLevel === "ok" ? "" : topLevel}">${this.maxIcon()}${this.number(top, 1)} A</span>` : A}
+            ${peaks && powerTop !== null ? b2`<span class="sub">${this.maxIcon()}${this.power(powerTop)}</span>` : A}`;
+    return b2`<div class="phase" style="--em-phase: var(--em-phase-${index + 1})">
+            ${this.tappable(phase.current || void 0, numbers, "now")}
             <div class="vbar">
                 <div class="clip">
                     <div
@@ -1411,32 +1949,96 @@ var ElectricityMeterCard = class extends i4 {
                         style="height: ${this.fillSize(current, this.fuse)}"
                     ></div>
                 </div>
-                ${currents.length ? b2`<div class="tick" style="bottom: ${this.fillSize(top, this.fuse)}"></div>` : A}
+                ${currents.length ? b2`<div class="tick ${topLevel}" style="bottom: ${this.fillSize(top, this.fuse)}"></div>` : A}
             </div>
-            <div class="side">
-                ${this.chart(phase, name, currents, start, now)} ${last ? this.axis(start, now) : A}
-                ${phase.voltage ? this.voltage(phase.voltage) : A}
-            </div>
+            ${phase.voltage ? this.voltage(phase.voltage) : A} ${this.chart(phase, name, currents, start, now, last)}
         </div>`;
   }
-  chart(phase, name, currents, start, now) {
+  /** A part that stands for an entity, which takes tap, hold and double tap, or the part alone with no entity or no tap. */
+  tappable(entity, content, part) {
+    if (!entity || !isTappable(this.config)) return b2`<div class=${part}>${content}</div>`;
+    const gestures = this.gesturesFor(entity);
+    return b2`<div
+            class="${part} tap"
+            role="button"
+            tabindex="0"
+            @pointerdown=${(event) => gestures.pointerDown(event)}
+            @pointerup=${() => gestures.pointerUp()}
+            @pointercancel=${() => gestures.pointerUp()}
+            @pointerleave=${() => gestures.pointerUp()}
+            @click=${() => gestures.click()}
+            @keydown=${(event) => (event.key === "Enter" || event.key === " ") && (event.preventDefault(), gestures.click())}
+        >
+            ${content}
+        </div>`;
+  }
+  gesturesFor(entity) {
+    let detector = this.gestures.get(entity);
+    if (!detector) {
+      detector = new GestureDetector(
+        () => this.config,
+        (gesture) => this.act(entity, gesture)
+      );
+      this.gestures.set(entity, detector);
+    }
+    return detector;
+  }
+  act(entity, gesture) {
+    const { tap_action, hold_action, double_tap_action } = this.config ?? {};
+    this.dispatchEvent(
+      new CustomEvent("hass-action", {
+        detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
+        bubbles: true,
+        composed: true
+      })
+    );
+  }
+  /** The hours inside a chart along its bottom: the window's start, its quarters and now. */
+  axis(start, now) {
+    const hour = (at) => String(new Date(at).getHours()).padStart(2, "0");
+    return b2`<div class="look-axis-in">
+            ${[0, 1, 2, 3, 4].map((q) => b2`<span class="look-plate" style="left: ${q * 25}%">${hour(start + (now - start) * q / 4)}</span>`)}
+        </div>`;
+  }
+  /** The plot's handlers for its popup: the pointer over it, a tap that pins it, and leaving it. */
+  plotEvents(chart, start, span) {
+    return {
+      move: (event) => this.tip(event, chart, start, span),
+      leave: (event) => event.pointerType !== "touch" && this.hideTip()
+    };
+  }
+  chart(phase, name, currents, start, now, last) {
     const period = periodOf(this.hours).ms;
     const span = now - start;
     const x2 = (p3) => ((p3.at - start) / span * 100).toFixed(2);
     const y3 = (value) => ((1 - share(value, 0, this.fuse)) * 100).toFixed(2);
     const live = phase.current ? reading(this.hass.states[phase.current], "current") : null;
     const runs = chartRuns(currents, period, start, now, live);
-    const step2 = gridStep(this.fuse);
+    const step = gridStep(this.fuse);
     const lines = [];
-    for (let amps = step2; amps < this.fuse; amps += step2)
+    for (let amps = step; amps < this.fuse; amps += step)
       lines.push(w`<line class="grid" x1="0" x2="100" y1=${y3(amps)} y2=${y3(amps)} />`);
     for (const quarter of [1, 2, 3]) lines.push(w`<line class="grid" y1="0" y2="100" x1=${quarter * 25} x2=${quarter * 25} />`);
-    const chart = { name, periods: currents, unit: "A", digits: 1, max: this.fuse, voltages: this.series(phase.voltage) };
+    const voltages = this.series(phase.voltage);
+    const chart = {
+      periods: currents,
+      max: this.fuse,
+      lines: (p3, end) => {
+        const voltage = voltages.find((v2) => v2.start === p3.start);
+        return [
+          `${name} \xB7 ${this.time(p3.start)}\u2013${this.time(end)}`,
+          this.format("common.tip_mean", { value: `${this.number(p3.mean, 1)} A` }),
+          this.format("common.tip_range", { min: this.number(p3.min, 1), max: `${this.number(p3.max, 1)} A` }),
+          ...voltage ? [`${this.number(voltage.mean, 0)} V (${this.number(voltage.min, 0)}\u2013${this.number(voltage.max, 0)})`] : []
+        ];
+      }
+    };
+    const on = this.plotEvents(chart, start, span);
     return b2`<div
-            class="plot"
-            @pointermove=${(event) => this.tip(event, chart, start, span)}
-            @pointerdown=${(event) => this.tip(event, chart, start, span)}
-            @pointerleave=${(event) => event.pointerType !== "touch" && this.hideTip()}
+            class="look-plot plot"
+            @pointermove=${on.move}
+            @pointerdown=${on.move}
+            @pointerleave=${on.leave}
             @pointercancel=${this.hideTip}
         >
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -1446,59 +2048,223 @@ var ElectricityMeterCard = class extends i4 {
     ) : A}
                 ${runs.map((run) => w`<polyline class="mean" points=${run.map((p3) => `${x2(p3)},${y3(p3.mean)}`).join(" ")} />`)}
             </svg>
-            <span class="scale">${this.number(this.fuse, 0)} A</span>
+            <span class="look-plate scale">${this.number(this.fuse, 0)} A</span> ${last ? this.axis(start, now) : A}
         </div>`;
   }
-  /** The compact layout's chart of the total power over the window, scaled to the most the fuse allows, the line over a faint fill. */
+  /**
+   * The compact layout's chart over the window, scaled to the most the fuse allows: the phases' power stacked in their
+   * colours, or the total as a line over a faint fill.
+   */
   totalChart(start, now) {
-    const periods = this.series(this.totalPower);
-    const max = maxPower(this.config.phases.length, this.fuse, this.nominal);
+    const phases = this.config.phases;
+    const max = this.maxKw;
     const period = periodOf(this.hours).ms;
     const span = now - start;
-    const x2 = (p3) => ((p3.at - start) / span * 100).toFixed(2);
+    const x2 = (at) => ((at - start) / span * 100).toFixed(2);
     const y3 = (value) => ((1 - share(value, 0, max)) * 100).toFixed(2);
-    const live = reading(this.hass.states[this.totalPower], "power");
-    const runs = chartRuns(periods, period, start, now, live);
-    const top = Math.max(peakOf(periods)?.max ?? 0, live ?? 0);
-    const chart = { name: this.text("common.total"), periods, unit: "kW", digits: 2, max, voltages: [] };
+    const grid = [
+      ...[0.25, 0.5, 0.75].map((q) => w`<line class="grid" x1="0" x2="100" y1=${y3(max * q)} y2=${y3(max * q)} />`),
+      ...[1, 2, 3].map((q) => w`<line class="grid" y1="0" y2="100" x1=${q * 25} x2=${q * 25} />`)
+    ];
+    const totals = this.series(this.totalPower);
+    let body;
+    let chart;
+    let peak;
+    if (this.stacked) {
+      const layers = stackOf(phases.map((p3) => this.series(p3.power)));
+      body = layers.map(
+        (layer, k2) => runsOf(layer, period).map(
+          (run) => w`<path class="stack" style="--em-phase: var(--em-phase-${k2 + 1})" d="M${run.map((p3) => `${x2(p3.start + period / 2)},${y3(p3.upper)}`).join("L")}L${[...run].reverse().map((p3) => `${x2(p3.start + period / 2)},${y3(p3.lower)}`).join("L")}Z" />`
+        )
+      );
+      const sums = (layers[layers.length - 1] ?? []).map((p3) => ({
+        start: p3.start,
+        mean: p3.upper,
+        min: p3.upper,
+        max: p3.upper
+      }));
+      peak = totals.length ? peakOf(totals)?.max : peakOf(sums)?.max;
+      chart = {
+        periods: sums,
+        max,
+        lines: (p3, end) => [
+          `${this.time(p3.start)}\u2013${this.time(end)}`,
+          ...phases.map((phase, k2) => {
+            const own = layers[k2]?.find((q) => q.start === p3.start);
+            return { text: `${phase.name || `L${k2 + 1}`} ${own ? this.power(own.upper - own.lower) : "\u2013"}`, phase: k2 };
+          }),
+          `${this.text("common.total")} ${this.power(p3.mean)}`
+        ]
+      };
+    } else {
+      const live = this.totalPower ? reading(this.hass.states[this.totalPower], "power") : null;
+      const runs = chartRuns(totals, period, start, now, live);
+      const points = (run) => run.map((p3) => `${x2(p3.at)},${y3(p3.mean)}`).join(" ");
+      body = runs.map(
+        (run) => w`<polygon class="area" points="${x2(run[0].at)},100 ${points(run)} ${x2(run[run.length - 1].at)},100" /><polyline class="mean total" points=${points(run)} />`
+      );
+      peak = peakOf(totals)?.max;
+      chart = {
+        periods: totals,
+        max,
+        lines: (p3, end) => [
+          `${this.text("common.total")} \xB7 ${this.time(p3.start)}\u2013${this.time(end)}`,
+          this.format("common.tip_mean", { value: this.power(p3.mean) }),
+          this.format("common.tip_range", { min: this.number(p3.min, 2), max: `${this.number(p3.max, 2)} kW` })
+        ]
+      };
+    }
+    const on = this.plotEvents(chart, start, span);
     return b2`<div
-            class="plot total-plot"
-            @pointermove=${(event) => this.tip(event, chart, start, span)}
-            @pointerdown=${(event) => this.tip(event, chart, start, span)}
-            @pointerleave=${(event) => event.pointerType !== "touch" && this.hideTip()}
+            class="look-plot plot compact-plot"
+            @pointermove=${on.move}
+            @pointerdown=${on.move}
+            @pointerleave=${on.leave}
             @pointercancel=${this.hideTip}
         >
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                ${[0.25, 0.5, 0.75].map((q) => w`<line class="grid" x1="0" x2="100" y1=${y3(max * q)} y2=${y3(max * q)} />`)}
-                ${runs.map((run) => w`<polygon class="area" points="${x2(run[0])},100 ${run.map((p3) => `${x2(p3)},${y3(p3.mean)}`).join(" ")} ${x2(run[run.length - 1])},100" />`)}
-                ${runs.map((run) => w`<polyline class="mean" points=${run.map((p3) => `${x2(p3)},${y3(p3.mean)}`).join(" ")} />`)}
-            </svg>
-            <span class="scale"
-                >${periods.length ? this.format("common.compact_scale", { hours: this.number(this.hours, 0), power: `${this.number(top, 1)} kW` }) : `${this.number(this.hours, 0)} h`}</span
-            >
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${grid}${body}</svg>
+            <span class="look-plate scale">${this.number(max, 1)} kW</span>
+            <span class="tops">
+                <span class="look-plate look-legend window"
+                    ><span
+                        >${this.format("common.window", { hours: this.number(this.hours, 0) })} ·
+                        ${this.maxIcon()}${peak === void 0 ? "\u2013" : `${this.number(peak, 1)} kW`}</span
+                    ></span
+                >
+                ${this.stacked ? b2`<span class="look-plate look-legend key-legend ${this.legendFits ? "" : "cut"}"
+                              >${phases.map(
+      (phase, k2) => b2`<span class="key" style="--em-phase: var(--em-phase-${k2 + 1})"
+                                          >${phase.name || `L${k2 + 1}`}</span
+                                      >`
+    )}</span
+                          >` : A}
+            </span>
+            ${this.axis(start, now)}
         </div>`;
   }
-  /** A phase in the compact layout: its name and current on a chip whose background fills to the current's share of the fuse, its maximum as notches at the chip's edges. */
+  /** A phase in the compact layout: its name and current on a chip whose background fills against the fuse, its maximum as notches. */
   chip(phase, index) {
     const current = phase.current ? reading(this.hass.states[phase.current], "current") : null;
     const currents = this.series(phase.current);
     const top = Math.max(peakOf(currents)?.max ?? 0, current ?? 0);
-    const loaded = current === null ? "" : level(current, this.fuse);
-    return b2`<div class="chip" style="--em-phase: var(--em-phase-${index + 1})">
-            <div class="clip">
-                <div class="fill ${loaded}" style="width: ${this.fillSize(current, this.fuse)}"></div>
+    const content = b2`<div class="clip">
+                <div
+                    class="fill ${current === null ? "" : level(current, this.fuse)}"
+                    style="width: ${this.fillSize(current, this.fuse)}"
+                ></div>
             </div>
-            ${currents.length ? b2`<div class="tick" style="left: ${this.fillSize(top, this.fuse)}"></div>` : A}
+            ${currents.length ? b2`<div class="tick ${level(top, this.fuse)}" style="left: ${this.fillSize(top, this.fuse)}"></div>` : A}
             <div class="chip-text">
-                <span class="name">${phase.name || `L${index + 1}`}</span>
+                <span class="name" title=${phase.name || `L${index + 1}`}
+                    ><span class="name-text">${phase.name || `L${index + 1}`}</span></span
+                >
                 <span class="current">${current === null ? "\u2013" : `${this.number(current, 1)} A`}</span>
-            </div>
+            </div>`;
+    return b2`<div class="chip-slot" style="--em-phase: var(--em-phase-${index + 1})">
+            ${this.tappable(phase.current || void 0, content, "chip")}
         </div>`;
   }
-  /** The hours under the last phase's chart: the window's start, its quarters and now. */
-  axis(start, now) {
-    const hour = (at) => String(new Date(at).getHours()).padStart(2, "0");
-    return b2`<div class="axis">${[0, 1, 2, 3, 4].map((q) => b2`<span>${hour(start + (now - start) * q / 4)}</span>`)}</div>`;
+  /**
+   * The line: the total in a disc of its level's colour, the title while it fits whole, and the phases as bars against the
+   * fuse with the window's maximum as a tick. Without a total power the title takes its place, and the disc the colour of
+   * the most loaded phase.
+   */
+  line() {
+    const total = this.total();
+    const title = (this.config.title ?? this.text("common.title")).trim();
+    const icon = this.config.icon || "mdi:transmission-tower";
+    const states = this.hass.states;
+    const currents = this.config.phases.map((phase) => phase.current ? reading(states[phase.current], "current") : null);
+    const known = currents.filter((current) => current !== null);
+    const worst = known.length ? Math.max(...known) : null;
+    const lv = this.hasTotal ? total === null ? "" : level(total, this.maxKw) : worst === null ? "" : level(worst, this.fuse);
+    const bars = this.config.phases.map((phase, k2) => {
+      const current = currents[k2] ?? null;
+      const history = this.series(phase.current);
+      const top = Math.max(peakOf(history)?.max ?? 0, current ?? 0);
+      const lvl = current === null ? "" : level(current, this.fuse);
+      return b2`<div class="lbar" title="${phase.name || `L${k2 + 1}`} ${current === null ? "\u2013" : `${this.number(current, 1)} A`}">
+                <span class="lval ${lvl === "ok" ? "" : lvl}">${current === null ? "\u2013" : `${this.number(current, 1)} A`}</span>
+                <span class="ltrack"
+                    ><span class="clip"><span class="fill ${lvl}" style="width: ${this.fillSize(current, this.fuse)}"></span></span
+                    >${history.length ? b2`<span class="tick ${level(top, this.fuse)}" style="left: ${this.fillSize(top, this.fuse)}"></span>` : A}</span
+                >
+            </div>`;
+    });
+    const main = this.hasTotal ? b2`<span class="look-line-main">${total === null ? "\u2013" : this.number(total, 2)}<small>kW</small></span>
+                  <span class="line-title ${this.titleFits ? "" : "cut"}" title=${title}>${title}</span>` : b2`<span class="look-line-main line-name" title=${title}>${title}</span>`;
+    const content = b2`<span class="look-disc" style=${lv ? `--look-state: var(--em-${lv})` : ""}
+                ><ha-icon icon=${icon}></ha-icon
+            ></span>
+            ${main}
+            <span class="lbars">${bars}</span>`;
+    return b2`<ha-card class="look-line line">${this.tappable(this.totalPower, content, "line-tap")}</ha-card>`;
+  }
+  /**
+   * The compact chart without a total power: each phase's current as a line in its colour against the fuse, the window's
+   * highest current on its plate, and the phases' names as its legend.
+   */
+  currentChart(start, now) {
+    const phases = this.config.phases;
+    const states = this.hass.states;
+    const period = periodOf(this.hours).ms;
+    const span = now - start;
+    const x2 = (at) => ((at - start) / span * 100).toFixed(2);
+    const y3 = (value) => ((1 - share(value, 0, this.fuse)) * 100).toFixed(2);
+    const grid = [
+      ...[0.25, 0.5, 0.75].map((q) => w`<line class="grid" x1="0" x2="100" y1=${y3(this.fuse * q)} y2=${y3(this.fuse * q)} />`),
+      ...[1, 2, 3].map((q) => w`<line class="grid" y1="0" y2="100" x1=${q * 25} x2=${q * 25} />`)
+    ];
+    const series = phases.map((phase) => this.series(phase.current));
+    const body = phases.map((phase, k2) => {
+      const live = phase.current ? reading(states[phase.current], "current") : null;
+      return chartRuns(series[k2], period, start, now, live).map(
+        (run) => w`<polyline class="mean" style="--em-phase: var(--em-phase-${k2 + 1})" points=${run.map((p3) => `${x2(p3.at)},${y3(p3.mean)}`).join(" ")} />`
+      );
+    });
+    const peaks = series.map((periods) => peakOf(periods)?.max).filter((peak2) => peak2 !== void 0);
+    const peak = peaks.length ? Math.max(...peaks) : void 0;
+    const starts = [...new Set(series.flatMap((periods) => periods.map((p3) => p3.start)))].sort((a3, b3) => a3 - b3);
+    const highest = starts.map((start2) => {
+      const mean = Math.max(...series.map((periods) => periods.find((q) => q.start === start2)?.mean ?? 0));
+      return { start: start2, mean, min: mean, max: mean };
+    });
+    const chart = {
+      periods: highest,
+      max: this.fuse,
+      lines: (p3, end) => [
+        `${this.time(p3.start)}\u2013${this.time(end)}`,
+        ...phases.map((phase, k2) => {
+          const own = series[k2]?.find((q) => q.start === p3.start);
+          return { text: `${phase.name || `L${k2 + 1}`} ${own ? `${this.number(own.mean, 1)} A` : "\u2013"}`, phase: k2 };
+        })
+      ]
+    };
+    const on = this.plotEvents(chart, start, span);
+    return b2`<div
+            class="look-plot plot compact-plot"
+            @pointermove=${on.move}
+            @pointerdown=${on.move}
+            @pointerleave=${on.leave}
+            @pointercancel=${this.hideTip}
+        >
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${grid}${body}</svg>
+            <span class="look-plate scale">${this.number(this.fuse, 0)} A</span>
+            <span class="tops">
+                <span class="look-plate look-legend window"
+                    ><span
+                        >${this.format("common.window", { hours: this.number(this.hours, 0) })} ·
+                        ${this.maxIcon()}${peak === void 0 ? "\u2013" : `${this.number(peak, 1)} A`}</span
+                    ></span
+                >
+                <span class="look-plate look-legend key-legend ${this.legendFits ? "" : "cut"}"
+                    >${phases.map(
+      (phase, k2) => b2`<span class="key" style="--em-phase: var(--em-phase-${k2 + 1})">${phase.name || `L${k2 + 1}`}</span>`
+    )}</span
+                >
+            </span>
+            ${this.axis(start, now)}
+        </div>`;
   }
   voltage(entity) {
     const now = reading(this.hass.states[entity], "voltage");
@@ -1507,13 +2273,7 @@ var ElectricityMeterCard = class extends i4 {
     const high = this.nominal * (1 + VOLTAGE_SCALE);
     const at = (volts) => share(volts, low, high) * 100;
     const voltLevel = now === null ? "" : voltageLevel(now, this.nominal);
-    return b2`<div class="vband">
-                <div class="mark limit" style="left: ${at(this.nominal * (1 - VOLTAGE_TOLERANCE))}%"></div>
-                <div class="mark" style="left: ${at(this.nominal)}%"></div>
-                <div class="mark limit" style="left: ${at(this.nominal * (1 + VOLTAGE_TOLERANCE))}%"></div>
-                ${range ? b2`<div class="range" style="left: ${at(range.min)}%; width: ${at(range.max) - at(range.min)}%"></div>` : A}
-                ${now === null ? A : b2`<div class="dot" style="left: ${at(now)}%"></div>`}
-            </div>
+    return b2`<div class="volts">
             <div class="vlabels">
                 <span class=${voltLevel === "ok" ? "" : voltLevel}>
                     ${now === null ? this.text("common.no_data") : this.format("common.voltage_now", { voltage: `${this.number(now, 0)} V` })}
@@ -1525,20 +2285,26 @@ var ElectricityMeterCard = class extends i4 {
       max: `${this.number(range.max, 0)} V`
     })}</span
                           >` : A}
-            </div>`;
+            </div>
+            <div class="vband">
+                <div class="mark limit" style="left: ${at(this.nominal * (1 - VOLTAGE_TOLERANCE))}%"></div>
+                <div class="mark" style="left: ${at(this.nominal)}%"></div>
+                <div class="mark limit" style="left: ${at(this.nominal * (1 + VOLTAGE_TOLERANCE))}%"></div>
+                ${range ? b2`<div class="range" style="left: ${at(range.min)}%; width: ${at(range.max) - at(range.min)}%"></div>` : A}
+                ${now === null ? A : b2`<div class="dot" style="left: ${at(now)}%"></div>`}
+            </div>
+        </div>`;
   }
   /**
-   * The popup over a chart: the period nearest the pointer, its mean, its range and a phase's voltage in it, and a line
-   * down the chart at that period with a dot on its mean. Drawn by hand, not with the redraw of the card, as it follows
-   * every movement of the pointer.
+   * The popup over a chart: the period nearest the pointer, and a line down the chart at that period with a dot at its
+   * value. Drawn by hand, not with the redraw of the card, as it follows every movement of the pointer.
    */
   tip(event, chart, start, span) {
-    const currents = chart.periods;
     const card = this.renderRoot.querySelector("ha-card");
-    const tip = card?.querySelector(":scope > .tip");
+    const tip = card?.querySelector(":scope > .look-tip");
     const marker = card?.querySelector(":scope > .marker");
     const plot = event.currentTarget;
-    if (!card || !tip || !marker || !currents.length) return;
+    if (!card || !tip || !marker || !chart.periods.length) return;
     const period = periodOf(this.hours).ms;
     const box = plot.getBoundingClientRect();
     const left = box.left + plot.clientLeft;
@@ -1546,8 +2312,8 @@ var ElectricityMeterCard = class extends i4 {
     const top = box.top + plot.clientTop;
     const height = plot.clientHeight || box.height;
     const at = start + (event.clientX - left) / width * span;
-    let nearest = currents[0];
-    for (const p3 of currents) if (Math.abs(p3.start + period / 2 - at) < Math.abs(nearest.start + period / 2 - at)) nearest = p3;
+    let nearest = chart.periods[0];
+    for (const p3 of chart.periods) if (Math.abs(p3.start + period / 2 - at) < Math.abs(nearest.start + period / 2 - at)) nearest = p3;
     const cardBox = card.getBoundingClientRect();
     const originLeft = cardBox.left + card.clientLeft;
     const originTop = cardBox.top + card.clientTop;
@@ -1559,19 +2325,32 @@ var ElectricityMeterCard = class extends i4 {
     dot.style.top = `${(1 - share(nearest.mean, 0, chart.max)) * 100}%`;
     marker.replaceChildren(document.createElement("span"), dot);
     marker.hidden = false;
-    const voltage = chart.voltages.find((p3) => p3.start === nearest.start);
-    const value = (v2) => this.number(v2, chart.digits);
-    const lines = [
-      `${chart.name} \xB7 ${this.time(nearest.start)}\u2013${this.time(nearest.start + period)}`,
-      this.format("common.tip_mean", { value: `${value(nearest.mean)} ${chart.unit}` }),
-      this.format("common.tip_range", { min: value(nearest.min), max: `${value(nearest.max)} ${chart.unit}` }),
-      ...voltage ? [`${this.number(voltage.mean, 0)} V (${this.number(voltage.min, 0)}\u2013${this.number(voltage.max, 0)})`] : []
-    ];
-    tip.replaceChildren(...lines.map((line) => Object.assign(document.createElement("div"), { textContent: line })));
+    tip.replaceChildren(
+      ...chart.lines(nearest, nearest.start + period).map((line) => {
+        const row = document.createElement("div");
+        if (typeof line === "string") {
+          row.textContent = line;
+          return row;
+        }
+        const dot2 = document.createElement("span");
+        dot2.className = "tip-dot";
+        dot2.style.setProperty("--em-phase", `var(--em-phase-${line.phase + 1})`);
+        row.append(dot2, line.text);
+        return row;
+      })
+    );
     tip.hidden = false;
-    const half = tip.offsetWidth / 2;
-    tip.style.left = `${Math.min(card.clientWidth - half - 4, Math.max(half + 4, x2))}px`;
-    tip.style.top = `${box.top - originTop - 6}px`;
+    const above = box.top - originTop - TIP_GAP - tip.offsetHeight;
+    if (above >= TIP_EDGE) {
+      const half = tip.offsetWidth / 2;
+      tip.style.left = `${Math.min(card.clientWidth - half - TIP_EDGE, Math.max(half + TIP_EDGE, x2)) - half}px`;
+      tip.style.top = `${above}px`;
+      return;
+    }
+    const right = x2 + TIP_GAP + tip.offsetWidth <= card.clientWidth - TIP_EDGE || x2 < card.clientWidth / 2;
+    tip.style.left = `${right ? x2 + TIP_GAP : x2 - TIP_GAP - tip.offsetWidth}px`;
+    const middle = top - originTop + (height - tip.offsetHeight) / 2;
+    tip.style.top = `${Math.min(card.clientHeight - tip.offsetHeight - TIP_EDGE, Math.max(TIP_EDGE, middle))}px`;
   }
   /**
    * A fill's size on its bar, or its maximum tick's place: its share of the bar, never shorter than the rounding, or nothing
@@ -1601,450 +2380,590 @@ var ElectricityMeterCard = class extends i4 {
     return new Intl.DateTimeFormat(this.language, { hour: "2-digit", minute: "2-digit" }).format(at);
   }
   static get styles() {
-    return i`
-            :host {
-                display: block;
-                --em-phase-1: #f39c12;
-                --em-phase-2: #3d8bfd;
-                --em-phase-3: #a66bff;
-                --em-track: color-mix(in srgb, var(--secondary-text-color) 14%, transparent);
-                /* The charts' faint ground, edge and grid, so a flat line still reads as a chart. */
-                --em-plot-bg: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
-                --em-plot-border: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
-                --em-plot-grid: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
-                --em-radius: 4px;
-                --em-plot-radius: 7px;
-                --em-slide: 0.6s;
-                --em-ok: var(--success-color, #43a047);
-                --em-warn: var(--warning-color, #ffa600);
-                --em-alert: var(--error-color, #db4437);
-            }
-            ha-card {
-                position: relative;
-                display: flex;
-                flex-direction: column;
-                gap: 8px;
-                padding: 12px 16px 14px;
-                box-sizing: border-box;
-                transition: none;
-                container-type: inline-size;
-            }
-            small {
-                margin-left: 2px;
-                font-size: 12px;
-                line-height: 1;
-                font-weight: 400;
-                color: var(--secondary-text-color);
-            }
-            .hd {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                min-width: 0;
-            }
-            .hd-title {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                min-width: 0;
-                font-size: 16px;
-                line-height: 24px;
-                font-weight: 500;
-            }
-            .hd-title span {
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            }
-            .hd-title ha-icon {
-                flex: none;
-                color: var(--state-icon-color);
-                --mdc-icon-size: 20px;
-            }
-            .hd-total {
-                font-size: 22px;
-                line-height: 28px;
-                font-weight: 500;
-                white-space: nowrap;
-                font-variant-numeric: tabular-nums;
-            }
-            .hbar {
-                position: relative;
-                height: 8px;
-                border-radius: var(--em-radius);
-                background: var(--em-track);
-            }
-            /* A bar slides to a new value and fades to a new colour, unless the viewer has asked for less motion. */
-            .fill {
-                transition:
-                    width var(--em-slide) ease-out,
-                    height var(--em-slide) ease-out,
-                    background-color var(--em-slide) ease-out;
-            }
-            .tick {
-                transition:
-                    left var(--em-slide) ease-out,
-                    bottom var(--em-slide) ease-out;
-            }
-            @media (prefers-reduced-motion: reduce) {
-                .fill,
-                .tick {
+    return [
+      lookHeader,
+      lookPlot,
+      lookTip,
+      lookLine,
+      i`
+                :host {
+                    display: block;
+                    --em-phase-1: #f39c12;
+                    --em-phase-2: #3d8bfd;
+                    --em-phase-3: #a66bff;
+                    --em-track: color-mix(in srgb, var(--secondary-text-color) 14%, transparent);
+                    --em-plot-grid: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+                    --em-border: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
+                    --em-radius: 4px;
+                    --em-slide: 0.6s;
+                    --em-ok: var(--success-color, #43a047);
+                    --em-warn: var(--warning-color, #ffa600);
+                    --em-alert: var(--error-color, #db4437);
+                }
+                ha-card {
+                    position: relative;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                    padding: 16px;
+                    box-sizing: border-box;
                     transition: none;
                 }
-            }
-            /* A current meter's border, as a shadow so the fill covers it. */
-            .vbar,
-            .chip {
-                box-shadow: inset 0 0 0 1px var(--em-plot-border);
-            }
-            /* The track's shape cuts the fill, so it is rounded where it starts. A fill is never shorter than the rounding, or
-               a low reading would draw as a flat line with no rounding to see. The tick stays outside the clip. */
-            .hbar .clip,
-            .vbar .clip,
-            .chip .clip {
-                position: absolute;
-                inset: 0;
-                overflow: hidden;
-                border-radius: var(--em-radius);
-            }
-            .hbar .fill {
-                position: absolute;
-                inset: 0 auto 0 0;
-            }
-            .hbar .tick {
-                position: absolute;
-                top: -3px;
-                bottom: -3px;
-                width: 2px;
-                margin-left: -1px;
-                border-radius: 1px;
-                background: var(--primary-text-color);
-                opacity: 0.75;
-            }
-            .labels,
-            .vlabels,
-            .axis {
-                display: flex;
-                justify-content: space-between;
-                gap: 8px;
-                font-size: 11px;
-                line-height: 15px;
-                color: var(--secondary-text-color);
-                font-variant-numeric: tabular-nums;
-            }
-            .labels {
-                margin-top: 3px;
-            }
-            .fill.ok {
-                background: var(--em-ok);
-            }
-            .fill.warn {
-                background: var(--em-warn);
-            }
-            .fill.alert {
-                background: var(--em-alert);
-            }
-            .phase {
-                display: grid;
-                grid-template-columns: 70px 20px minmax(0, 1fr);
-                gap: 10px;
-                align-items: start;
-                padding-top: 8px;
-                border-top: 1px solid var(--divider-color);
-            }
-            .now .name {
-                display: flex;
-                align-items: center;
-                gap: 6px;
-                font-weight: 500;
-                line-height: 20px;
-            }
-            .now .name::before {
-                content: "";
-                flex: none;
-                width: 8px;
-                height: 8px;
-                border-radius: 50%;
-                background: var(--em-phase);
-            }
-            .now .current {
-                margin-top: 2px;
-                font-size: 20px;
-                font-weight: 500;
-                line-height: 25px;
-                white-space: nowrap;
-                font-variant-numeric: tabular-nums;
-            }
-            .now .current.warn {
-                color: var(--em-warn);
-            }
-            .now .current.alert {
-                color: var(--em-alert);
-            }
-            .now .sub {
-                font-size: 12px;
-                line-height: 16px;
-                color: var(--secondary-text-color);
-                font-variant-numeric: tabular-nums;
-            }
-            .vbar,
-            .plot {
-                height: calc(${PLOT_PX}px + var(--em-grow, 0px));
-            }
-            .vbar {
-                position: relative;
-                border-radius: var(--em-radius);
-                background: var(--em-track);
-            }
-            .vbar .fill {
-                position: absolute;
-                inset: auto 0 0 0;
-            }
-            .vbar .tick {
-                position: absolute;
-                left: -3px;
-                right: -3px;
-                height: 2px;
-                margin-bottom: -1px;
-                border-radius: 1px;
-                background: var(--primary-text-color);
-                opacity: 0.75;
-            }
-            .plot {
-                position: relative;
-                box-sizing: border-box;
-                overflow: hidden;
-                border: 1px solid var(--em-plot-border);
-                border-radius: var(--em-plot-radius);
-                background: var(--em-plot-bg);
-                cursor: crosshair;
-                touch-action: pan-y;
-            }
-            .plot svg {
-                position: absolute;
-                inset: 0;
-                width: 100%;
-                height: 100%;
-                display: block;
-            }
-            .plot line.grid {
-                stroke: var(--em-plot-grid);
-                stroke-width: 1;
-                vector-effect: non-scaling-stroke;
-            }
-            .plot path.range {
-                fill: var(--em-phase);
-                opacity: 0.22;
-            }
-            .plot polyline.mean {
-                fill: none;
-                stroke: var(--em-phase);
-                stroke-width: 1.6;
-                stroke-linejoin: round;
-                vector-effect: non-scaling-stroke;
-            }
-            .plot .scale {
-                position: absolute;
-                top: 1px;
-                left: 4px;
-                font-size: 10px;
-                color: var(--secondary-text-color);
-                pointer-events: none;
-            }
-            .axis {
-                margin: 2px 1px 0;
-                font-size: 10px;
-                line-height: 14px;
-            }
-            .vband {
-                position: relative;
-                height: 8px;
-                margin-top: 7px;
-                border-radius: var(--em-radius);
-                background: var(--em-track);
-            }
-            .vband .range {
-                position: absolute;
-                inset: 0 auto;
-                border-radius: var(--em-radius);
-                background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
-            }
-            .vband .dot {
-                position: absolute;
-                top: -3px;
-                width: 4px;
-                height: 14px;
-                margin-left: -2px;
-                border-radius: 2px;
-                background: var(--primary-text-color);
-            }
-            .vband .mark {
-                position: absolute;
-                top: -2px;
-                bottom: -2px;
-                width: 1px;
-                background: color-mix(in srgb, var(--primary-text-color) 30%, transparent);
-            }
-            .vband .mark.limit {
-                background: var(--em-alert);
-                opacity: 0.6;
-            }
-            .vlabels {
-                margin-top: 3px;
-            }
-            .vlabels .warn {
-                color: var(--em-warn);
-            }
-            .vlabels .alert {
-                color: var(--em-alert);
-            }
-            .tip {
-                position: absolute;
-                z-index: 2;
-                transform: translate(-50%, -100%);
-                pointer-events: none;
-                white-space: nowrap;
-                padding: 4px 8px;
-                border-radius: 6px;
-                font-size: 12px;
-                line-height: 1.4;
-                background: var(--card-background-color, #fff);
-                color: var(--primary-text-color);
-                border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-            }
-            .tip[hidden],
-            .marker[hidden] {
-                display: none;
-            }
-            /* The hovered period's line down the chart and the dot on its mean. */
-            .marker {
-                position: absolute;
-                z-index: 1;
-                width: 0;
-                pointer-events: none;
-            }
-            .marker span {
-                position: absolute;
-                inset: 0 auto 0 -0.5px;
-                width: 1px;
-                background: color-mix(in srgb, var(--primary-text-color) 45%, transparent);
-            }
-            .marker b {
-                position: absolute;
-                left: -3.5px;
-                width: 7px;
-                height: 7px;
-                margin-top: -3.5px;
-                border-radius: 50%;
-                background: var(--primary-text-color);
-                box-shadow: 0 0 0 2px var(--card-background-color, #fff);
-            }
-            /* The compact layout: held to a height, its chart takes whatever room the header and the chips leave. */
-            ha-card.compact .hd-total {
-                font-size: 26px;
-            }
-            ha-card.compact .total-plot {
-                flex: 1 1 auto;
-                height: auto;
-                min-height: ${COMPACT_PLOT_PX}px;
-            }
-            .total-plot polygon.area {
-                fill: var(--primary-color);
-                opacity: 0.18;
-            }
-            .total-plot polyline.mean {
-                stroke: var(--primary-color);
-            }
-            .chips {
-                display: flex;
-                gap: 6px;
-            }
-            .chip {
-                position: relative;
-                flex: 1 1 0;
-                min-width: 0;
-                height: 26px;
-                border-radius: var(--em-radius);
-                background: var(--em-track);
-            }
-            .chip .fill {
-                position: absolute;
-                inset: 0 auto 0 0;
-            }
-            /* A faint fill, so the current stays readable on it, louder as the level rises. */
-            .chip .fill.ok {
-                background: color-mix(in srgb, var(--em-ok) 30%, transparent);
-            }
-            .chip .fill.warn {
-                background: color-mix(in srgb, var(--em-warn) 38%, transparent);
-            }
-            .chip .fill.alert {
-                background: color-mix(in srgb, var(--em-alert) 42%, transparent);
-            }
-            /* The maximum as notches at the chip's top and bottom edges, clear of the text between them. */
-            .chip .tick {
-                position: absolute;
-                z-index: 1;
-                top: -2px;
-                bottom: -2px;
-                width: 2px;
-                margin-left: -1px;
-                background: linear-gradient(
-                    var(--primary-text-color) 0 6px,
-                    transparent 6px calc(100% - 6px),
-                    var(--primary-text-color) calc(100% - 6px)
-                );
-                opacity: 0.75;
-            }
-            .chip-text {
-                position: absolute;
-                inset: 0;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 6px;
-                padding: 0 8px;
-                font-size: 13px;
-                line-height: 26px;
-                white-space: nowrap;
-            }
-            .chip-text .name {
-                display: flex;
-                align-items: center;
-                gap: 5px;
-                min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                color: var(--secondary-text-color);
-            }
-            .chip-text .name::before {
-                content: "";
-                flex: none;
-                width: 7px;
-                height: 7px;
-                border-radius: 50%;
-                background: var(--em-phase);
-            }
-            /* In the text's own colour, as the fill already shows the level and a coloured number on it reads poorly in a light theme. */
-            .chip-text .current {
-                font-weight: 500;
-                font-variant-numeric: tabular-nums;
-            }
-            /* Under 380 px of card the gaps and the big numbers shrink, so the charts keep their room. */
-            @container (max-width: 346px) {
-                .phase {
+                ha-card.narrow {
+                    padding: 12px;
+                }
+                small {
+                    margin-left: 2px;
+                    font-size: 12px;
+                    line-height: 1;
+                    font-weight: 400;
+                    color: var(--secondary-text-color);
+                }
+                .tap {
+                    cursor: pointer;
+                    border-radius: 8px;
+                }
+                .tap:focus-visible {
+                    outline: 2px solid var(--primary-color);
+                    outline-offset: 1px;
+                }
+                @media (hover: hover) {
+                    .tap:hover {
+                        background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+                    }
+                }
+                /* The total at the header's right, the card's main reading. */
+                .total-now {
+                    flex: none;
+                    margin-inline-end: -6px;
+                    padding: 0 6px;
+                }
+                .big {
+                    display: block;
+                    font-size: 24px;
+                    line-height: 30px;
+                    font-weight: 500;
+                    white-space: nowrap;
+                    font-variant-numeric: tabular-nums;
+                }
+                /* The arrow spans 3 to 21 of the icon's 24 from top to bottom, so at 0.96 em it is as tall as the digits, 0.72 em,
+                   and sunk by its 3 to stand on the baseline. Its bar spans 4 to 20 across, so the icon is pulled out by that air
+                   to start where the text does, with no more room after it. Hidden overflow puts its baseline at its bottom
+                   edge, whatever icon is inside. Home Assistant's SVG sits in a line box inside the icon, whose strut would
+                   push it down without the zero line height. */
+                .max-icon {
+                    --mdc-icon-size: 0.96em;
+                    line-height: 0;
+                    display: inline-block;
+                    overflow: hidden;
+                    width: 0.96em;
+                    height: 0.96em;
+                    vertical-align: -0.12em;
+                    margin-inline: -0.16em calc(2px - 0.16em);
+                }
+
+                /* A bar or meter: its track's shape cuts the fill, a fill is never shorter than the rounding, and the tick of
+                   its maximum stays outside the clip. */
+                .meter {
+                    position: relative;
+                    height: 8px;
+                    border-radius: var(--em-radius);
+                    background: var(--em-track);
+                }
+                .meter,
+                .vbar,
+                .chip {
+                    box-shadow: inset 0 0 0 1px var(--em-border);
+                }
+                .clip {
+                    position: absolute;
+                    inset: 0;
+                    overflow: hidden;
+                    border-radius: var(--em-radius);
+                }
+                .fill {
+                    position: absolute;
+                    transition:
+                        width var(--em-slide) ease-out,
+                        height var(--em-slide) ease-out,
+                        background-color var(--em-slide) ease-out;
+                }
+                .meter .fill,
+                .chip .fill {
+                    inset: 0 auto 0 0;
+                }
+                .fill.ok {
+                    background: var(--em-ok);
+                }
+                .fill.warn {
+                    background: var(--em-warn);
+                }
+                .fill.alert {
+                    background: var(--em-alert);
+                }
+                .tick {
+                    position: absolute;
+                    border-radius: 1px;
+                    background: var(--primary-text-color);
+                    opacity: 0.75;
+                    transition:
+                        left var(--em-slide) ease-out,
+                        bottom var(--em-slide) ease-out,
+                        background-color var(--em-slide) ease-out;
+                }
+                /* A maximum's tick takes its level's colour from 60 %, as its number does. */
+                .tick.warn {
+                    background: var(--em-warn);
+                    opacity: 1;
+                }
+                .tick.alert {
+                    background: var(--em-alert);
+                    opacity: 1;
+                }
+                .meter .tick {
+                    top: -3px;
+                    bottom: -3px;
+                    width: 2px;
+                    margin-left: -1px;
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .fill,
+                    .tick {
+                        transition: none;
+                    }
+                }
+                .labels,
+                .vlabels {
+                    display: flex;
+                    justify-content: space-between;
                     gap: 8px;
+                    font-size: 11px;
+                    line-height: 15px;
+                    color: var(--secondary-text-color);
+                    font-variant-numeric: tabular-nums;
+                    white-space: nowrap;
+                }
+                .labels {
+                    margin-top: 3px;
+                }
+                .warn {
+                    color: var(--em-warn);
+                }
+                .alert {
+                    color: var(--em-alert);
+                }
+
+                /* A phase: its numbers at the left, ending level with its chart's bottom, its bar beside the chart, and its
+                   voltage over the chart. The phases share the room the card's rows leave equally, which goes to the charts. */
+                .phase {
+                    flex: 1 0 auto;
+                    display: grid;
+                    grid-template-columns: 70px 20px minmax(0, 1fr);
+                    grid-template-rows: auto minmax(${CHART_LEAST}px, 1fr);
+                    column-gap: 10px;
+                    padding-top: 8px;
+                    border-top: 1px solid var(--divider-color);
+                }
+                .narrow .phase {
+                    grid-template-columns: 64px 18px minmax(0, 1fr);
+                    column-gap: 8px;
+                }
+                .now {
+                    grid-area: 1 / 1 / 3 / 2;
+                    align-self: end;
+                    display: flex;
+                    flex-direction: column;
+                    min-width: 0;
+                    margin: -4px;
+                    padding: 4px;
+                }
+                /* The last line ends at its baseline, so the numbers' bottom is the digits' bottom. */
+                .now > :last-child {
+                    text-box: trim-end text alphabetic;
+                }
+                /* A name's text in its own box beside its dot, so a long one is cut with an ellipsis. */
+                .name-text {
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .now .name {
+                    min-width: 0;
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                    font-weight: 500;
+                    line-height: 20px;
+                }
+                .now .name::before {
+                    content: "";
+                    flex: none;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 50%;
+                    background: var(--em-phase);
                 }
                 .now .current {
-                    font-size: 17px;
+                    margin-top: 2px;
+                    /* Its first digit has 1 px of air before it at 20 px, so it is pulled out to start where the dot does. */
+                    margin-inline-start: -0.05em;
+                    font-size: 20px;
+                    font-weight: 500;
+                    line-height: 25px;
+                    white-space: nowrap;
+                    font-variant-numeric: tabular-nums;
                 }
-                .hd-total {
-                    font-size: 18px;
+                .now .sub {
+                    font-size: 12px;
+                    line-height: 16px;
+                    color: var(--secondary-text-color);
+                    white-space: nowrap;
+                    font-variant-numeric: tabular-nums;
                 }
-            }
-        `;
+                .now .sub.peak {
+                    margin-top: 6px;
+                }
+                .now .sub.warn {
+                    color: var(--em-warn);
+                }
+                .now .sub.alert {
+                    color: var(--em-alert);
+                }
+                .vbar {
+                    grid-area: 2 / 2;
+                    position: relative;
+                    border-radius: var(--em-radius);
+                    background: var(--em-track);
+                }
+                .vbar .fill {
+                    inset: auto 0 0 0;
+                }
+                .vbar .tick {
+                    left: -3px;
+                    right: -3px;
+                    height: 2px;
+                    margin-bottom: -1px;
+                }
+                .volts {
+                    grid-area: 1 / 3;
+                    margin-bottom: 6px;
+                }
+                .vlabels {
+                    margin-bottom: 4px;
+                }
+                .vband {
+                    position: relative;
+                    height: 8px;
+                    border-radius: var(--em-radius);
+                    background: var(--em-track);
+                }
+                .vband .range {
+                    position: absolute;
+                    inset: 0 auto;
+                    border-radius: var(--em-radius);
+                    background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+                }
+                .vband .dot {
+                    position: absolute;
+                    top: -3px;
+                    width: 4px;
+                    height: 14px;
+                    margin-left: -2px;
+                    border-radius: 2px;
+                    background: var(--primary-text-color);
+                }
+                .vband .mark {
+                    position: absolute;
+                    top: -2px;
+                    bottom: -2px;
+                    width: 1px;
+                    background: color-mix(in srgb, var(--primary-text-color) 30%, transparent);
+                }
+                .vband .mark.limit {
+                    background: var(--em-alert);
+                    opacity: 0.6;
+                }
+
+                /* A chart. */
+                .plot {
+                    grid-area: 2 / 3;
+                    min-height: ${CHART_LEAST}px;
+                    cursor: crosshair;
+                    touch-action: pan-y;
+                }
+                .plot svg {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    display: block;
+                }
+                .plot line.grid {
+                    stroke: var(--em-plot-grid);
+                    stroke-width: 1;
+                    vector-effect: non-scaling-stroke;
+                }
+                .plot path.range {
+                    fill: var(--em-phase);
+                    opacity: 0.22;
+                }
+                .plot polyline.mean {
+                    fill: none;
+                    stroke: var(--em-phase);
+                    stroke-width: 1.6;
+                    stroke-linejoin: round;
+                    vector-effect: non-scaling-stroke;
+                }
+                .plot .scale {
+                    top: 3px;
+                    left: 3px;
+                }
+                .tops {
+                    position: absolute;
+                    top: 3px;
+                    right: 3px;
+                    display: flex;
+                    gap: 6px;
+                }
+                .tops .look-plate {
+                    position: static;
+                }
+                /* Out of the row but still measured, so the window moves to the corner. */
+                .tops .key-legend.cut {
+                    position: absolute;
+                    visibility: hidden;
+                }
+                .key::before {
+                    content: "";
+                    display: inline-block;
+                    width: 8px;
+                    height: 8px;
+                    margin-inline-end: 4px;
+                    border-radius: 2px;
+                    background: var(--em-phase);
+                }
+                .compact-plot {
+                    flex: 1 1 0;
+                }
+                .plot path.stack {
+                    fill: var(--em-phase);
+                    fill-opacity: 0.55;
+                    stroke: var(--em-phase);
+                    stroke-width: 1;
+                    vector-effect: non-scaling-stroke;
+                }
+                .plot polygon.area {
+                    fill: var(--primary-text-color);
+                    opacity: 0.12;
+                }
+                .plot polyline.mean.total {
+                    stroke: var(--primary-text-color);
+                    stroke-opacity: 0.8;
+                }
+                /* The hovered period's line down the chart and the dot at its value. */
+                .marker {
+                    position: absolute;
+                    z-index: 1;
+                    width: 0;
+                    pointer-events: none;
+                }
+                .marker[hidden] {
+                    display: none;
+                }
+                .marker span {
+                    position: absolute;
+                    inset: 0 auto 0 -0.5px;
+                    width: 1px;
+                    background: color-mix(in srgb, var(--primary-text-color) 45%, transparent);
+                }
+                .marker b {
+                    position: absolute;
+                    left: -3.5px;
+                    width: 7px;
+                    height: 7px;
+                    margin-top: -3.5px;
+                    border-radius: 50%;
+                    background: var(--primary-text-color);
+                    box-shadow: 0 0 0 2px var(--card-background-color, #fff);
+                }
+
+                /* The compact layout's chips. */
+                .chips {
+                    flex: none;
+                    display: flex;
+                    gap: 6px;
+                }
+                .chip-slot {
+                    flex: 1 1 0;
+                    min-width: 0;
+                }
+                .chip {
+                    position: relative;
+                    height: 26px;
+                    border-radius: var(--em-radius);
+                    background: var(--em-track);
+                }
+                @media (hover: hover) {
+                    .chip.tap:hover {
+                        background: var(--em-track);
+                        box-shadow: inset 0 0 0 1px var(--secondary-text-color);
+                    }
+                }
+                /* A faint fill, so the current stays readable on it, louder as the level rises. */
+                .chip .fill.ok {
+                    background: color-mix(in srgb, var(--em-ok) 30%, transparent);
+                }
+                .chip .fill.warn {
+                    background: color-mix(in srgb, var(--em-warn) 38%, transparent);
+                }
+                .chip .fill.alert {
+                    background: color-mix(in srgb, var(--em-alert) 42%, transparent);
+                }
+                /* The maximum as notches at the chip's top and bottom edges, clear of the text between them. */
+                .chip .tick {
+                    z-index: 1;
+                    top: -2px;
+                    bottom: -2px;
+                    width: 2px;
+                    margin-left: -1px;
+                    border-radius: 0;
+                    background: linear-gradient(currentColor 0 6px, transparent 6px calc(100% - 6px), currentColor calc(100% - 6px));
+                    color: var(--primary-text-color);
+                }
+                .chip .tick.warn {
+                    color: var(--em-warn);
+                }
+                .chip .tick.alert {
+                    color: var(--em-alert);
+                }
+                .chip-text {
+                    position: absolute;
+                    inset: 0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 6px;
+                    padding: 0 8px;
+                    font-size: 13px;
+                    line-height: 26px;
+                    white-space: nowrap;
+                }
+                .chip-text .name {
+                    display: flex;
+                    align-items: center;
+                    gap: 5px;
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .chip-text .name::before {
+                    content: "";
+                    flex: none;
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 50%;
+                    background: var(--em-phase);
+                }
+                /* In the text's own colour, as the fill already shows the level and a coloured number on it reads poorly in a
+                   light theme. */
+                .chip-text .current {
+                    font-weight: 500;
+                    font-variant-numeric: tabular-nums;
+                }
+
+                /* The line. The whole of it opens the total power's sensor. */
+                ha-card.line {
+                    padding: 0;
+                }
+                .line-tap {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    align-self: stretch;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    padding: 0 12px;
+                    border-radius: inherit;
+                }
+                .line .look-line-main {
+                    flex: none;
+                    font-weight: 500;
+                    font-variant-numeric: tabular-nums;
+                }
+                .line .look-line-main small {
+                    font-size: 13px;
+                }
+                .line-title {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    overflow: hidden;
+                    white-space: nowrap;
+                    font-size: 13px;
+                    color: var(--secondary-text-color);
+                }
+                /* Whole or not at all: hidden rather than taken out, so it keeps its width while measured. */
+                .line-title.cut {
+                    visibility: hidden;
+                }
+                .lbars {
+                    flex: none;
+                    margin-inline-start: auto;
+                    display: flex;
+                    flex-direction: column;
+                    width: 132px;
+                }
+                .lbar {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                    height: 11px;
+                }
+                .lval {
+                    flex: none;
+                    width: 40px;
+                    text-align: end;
+                    font-size: 11px;
+                    line-height: 11px;
+                    white-space: nowrap;
+                    font-variant-numeric: tabular-nums;
+                }
+                .ltrack {
+                    position: relative;
+                    flex: 1 1 auto;
+                    height: 5px;
+                    border-radius: 3px;
+                    background: var(--em-track);
+                }
+                .ltrack .clip {
+                    border-radius: 3px;
+                }
+                .ltrack .fill {
+                    inset: 0 auto 0 0;
+                    border-radius: 3px;
+                }
+                .ltrack .tick {
+                    top: -2px;
+                    bottom: -2px;
+                    width: 2px;
+                    margin-left: -1px;
+                }
+                .line-name {
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .tip-dot {
+                    display: inline-block;
+                    width: 8px;
+                    height: 8px;
+                    margin-inline-end: 5px;
+                    border-radius: 50%;
+                    background: var(--em-phase);
+                }
+            `
+    ];
   }
 };
 __decorateClass([
@@ -2061,10 +2980,13 @@ __decorateClass([
 ], ElectricityMeterCard.prototype, "periods", 2);
 __decorateClass([
   r5()
-], ElectricityMeterCard.prototype, "filled", 2);
+], ElectricityMeterCard.prototype, "narrow", 2);
 __decorateClass([
   r5()
-], ElectricityMeterCard.prototype, "grow", 2);
+], ElectricityMeterCard.prototype, "titleFits", 2);
+__decorateClass([
+  r5()
+], ElectricityMeterCard.prototype, "legendFits", 2);
 ElectricityMeterCard = __decorateClass([
   t3("electricity-meter-card")
 ], ElectricityMeterCard);

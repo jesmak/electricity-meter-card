@@ -1,17 +1,19 @@
 /** The meter's numbers: readings in the card's units, how loaded a phase is, and the recorder's statistics as a window of periods. */
 import type { HassEntity, StatisticRow } from "./hass";
+import type { Layout } from "./size";
+import type { ElectricityMeterCardConfig } from "./types";
 
 export const DEFAULT_FUSE = 25;
 export const DEFAULT_NOMINAL_VOLTAGE = 230;
 export const DEFAULT_HOURS = 24;
 
 /** A share of the maximum from which a bar turns amber, and from which red. */
-export const WARN_SHARE = 0.6;
-export const ALERT_SHARE = 0.8;
+const WARN_SHARE = 0.6;
+const ALERT_SHARE = 0.8;
 
 /** EN 50160 allows the supply voltage 10 % either side of nominal. Within 2 % of either limit the voltage is shown amber. */
 export const VOLTAGE_TOLERANCE = 0.1;
-export const VOLTAGE_MARGIN = 0.02;
+const VOLTAGE_MARGIN = 0.02;
 
 /** The voltage band's scale reaches this far either side of nominal, a little past the limits. */
 export const VOLTAGE_SCALE = 0.13;
@@ -20,7 +22,7 @@ export const VOLTAGE_SCALE = 0.13;
  * Up to this many hours the 5-minute statistics are fetched, which keep a short peak in view. Beyond it the hourly ones,
  * a twelfth as many rows to fetch and draw over a long window.
  */
-export const SHORT_TERM_HOURS = 48;
+const SHORT_TERM_HOURS = 48;
 
 export type Level = "ok" | "warn" | "alert";
 
@@ -104,8 +106,8 @@ export function rangeOf(periods: Period[], now: number | null): { min: number; m
  * The window's periods as lines to draw: runs of periods one after another, a new run starting where the recorder has a
  * gap, so a gap shows as one rather than as a straight line across it.
  */
-export function runsOf(periods: Period[], periodMs: number): Period[][] {
-    const runs: Period[][] = [];
+export function runsOf<T extends { start: number }>(periods: T[], periodMs: number): T[][] {
+    const runs: T[][] = [];
     for (const period of periods) {
         const run = runs[runs.length - 1];
         const last = run?.[run.length - 1];
@@ -157,4 +159,52 @@ export function share(value: number, low: number, high: number): number {
 /** The grid lines' step on a scale of 0 to the fuse: every 5 A up to a 40 A fuse, every 10 A above it. */
 export function gridStep(fuse: number): number {
     return fuse > 40 ? 10 : 5;
+}
+
+/** A period of one stacked layer: where its band starts and ends on the chart. */
+export interface Layer {
+    start: number;
+    lower: number;
+    upper: number;
+}
+
+/**
+ * The phases' means stacked, one layer a phase, each on the ones before it. Only the periods every phase has a value for
+ * are drawn, as a layer missing under the others would drop them to the floor.
+ */
+export function stackOf(series: Period[][]): Layer[][] {
+    const starts = (series[0] ?? []).map((p) => p.start).filter((start) => series.every((s) => s.some((p) => p.start === start)));
+    const below = new Map(starts.map((start) => [start, 0]));
+    return series.map((periods) => {
+        const means = new Map(periods.map((p) => [p.start, p.mean]));
+        return starts.map((start) => {
+            const lower = below.get(start)!;
+            const upper = lower + Math.max(0, means.get(start)!);
+            below.set(start, upper);
+            return { start, lower, upper };
+        });
+    });
+}
+
+/** The total power's sensor: the configured one, or with one phase that phase's power. */
+export function totalPowerOf(config: ElectricityMeterCardConfig): string | undefined {
+    return config.power || (config.phases.length === 1 ? config.phases[0]!.power : undefined);
+}
+
+/**
+ * Whether the compact chart stacks the phases' power: every phase has a power sensor, and the stack is asked for or there
+ * is no total power sensor to draw a line from.
+ */
+export function stackedOf(config: ElectricityMeterCardConfig): boolean {
+    return (config.compact_chart !== "total" || !totalPowerOf(config)) && config.phases.every((phase) => phase.power);
+}
+
+/** The sensors whose statistics a layout shows: the currents always, the voltages and phases' power as the layout draws them, and the total power but in the line. */
+export function statisticIdsOf(config: ElectricityMeterCardConfig, layout: Layout): string[] {
+    const ids = config.phases.flatMap((p) => [
+        p.current,
+        layout === "full" ? p.voltage : undefined,
+        layout === "full" || (layout === "compact" && stackedOf(config)) ? p.power : undefined,
+    ]);
+    return [...new Set([...ids, layout === "line" ? undefined : totalPowerOf(config)].filter((id): id is string => Boolean(id)))];
 }

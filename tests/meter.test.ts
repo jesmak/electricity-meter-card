@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import type { HassEntity } from "../src/hass";
-import { chartRuns, level, maxPower, peakOf, periodOf, periodsOf, rangeOf, reading, runsOf, share, voltageLevel } from "../src/meter";
+import {
+    chartRuns,
+    level,
+    maxPower,
+    peakOf,
+    periodOf,
+    periodsOf,
+    rangeOf,
+    reading,
+    runsOf,
+    share,
+    stackOf,
+    stackedOf,
+    statisticIdsOf,
+    voltageLevel,
+} from "../src/meter";
 
 const state = (value: string, unit?: string): HassEntity => ({
     entity_id: "sensor.test",
@@ -155,5 +170,77 @@ describe("chartRuns", () => {
     it("draws a lone period across its own width", () => {
         const runs = chartRuns([at(0), at(5), at(30)], 5, 0, 60, null);
         expect(runs[1]!.map((p) => p.at)).toEqual([30, 35]);
+    });
+});
+
+describe("stackOf", () => {
+    const p = (start: number, mean: number) => ({ start, mean, min: mean, max: mean });
+
+    it("stacks each phase's mean on the ones before it", () => {
+        const layers = stackOf([
+            [p(0, 1), p(5, 2)],
+            [p(0, 0.5), p(5, 1)],
+            [p(0, 2), p(5, 0)],
+        ]);
+        expect(layers.map((layer) => layer.map((q) => [q.lower, q.upper]))).toEqual([
+            [
+                [0, 1],
+                [0, 2],
+            ],
+            [
+                [1, 1.5],
+                [2, 3],
+            ],
+            [
+                [1.5, 3.5],
+                [3, 3],
+            ],
+        ]);
+    });
+
+    it("draws only the periods every phase has, and nothing under zero", () => {
+        const layers = stackOf([[p(0, 1), p(5, 2)], [p(5, -0.2)]]);
+        expect(layers.map((layer) => layer.map((q) => [q.start, q.lower, q.upper]))).toEqual([[[5, 0, 2]], [[5, 2, 2]]]);
+    });
+});
+
+describe("stackedOf and statisticIdsOf", () => {
+    const type = "custom:electricity-meter-card";
+    const phases = [1, 2, 3].map((n) => ({
+        current: `sensor.current_l${n}`,
+        voltage: `sensor.voltage_l${n}`,
+        power: `sensor.power_l${n}`,
+    }));
+
+    it("stacks the phases' power when asked, or when there is no total power sensor to draw a line from", () => {
+        expect(stackedOf({ type, phases })).toBe(true);
+        expect(stackedOf({ type, phases, compact_chart: "total" })).toBe(true);
+        expect(stackedOf({ type, phases, power: "sensor.power", compact_chart: "total" })).toBe(false);
+        expect(stackedOf({ type, phases: [phases[0]!, { current: "sensor.current_l2" }] })).toBe(false);
+    });
+
+    it("fetches what each layout draws", () => {
+        const config = { type, phases, power: "sensor.power" };
+        expect(statisticIdsOf(config, "full")).toHaveLength(10);
+        expect(statisticIdsOf(config, "compact")).toEqual([
+            "sensor.current_l1",
+            "sensor.power_l1",
+            "sensor.current_l2",
+            "sensor.power_l2",
+            "sensor.current_l3",
+            "sensor.power_l3",
+            "sensor.power",
+        ]);
+        expect(statisticIdsOf({ ...config, compact_chart: "total" }, "compact")).toEqual([
+            "sensor.current_l1",
+            "sensor.current_l2",
+            "sensor.current_l3",
+            "sensor.power",
+        ]);
+        expect(statisticIdsOf(config, "line")).toEqual(["sensor.current_l1", "sensor.current_l2", "sensor.current_l3"]);
+    });
+
+    it("fetches the phases' power for the stack when compact asks for the total with no sensor for it", () => {
+        expect(statisticIdsOf({ type, phases, compact_chart: "total" }, "compact")).toContain("sensor.power_l1");
     });
 });
