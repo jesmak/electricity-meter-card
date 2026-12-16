@@ -604,10 +604,10 @@ function r5(r6) {
 }
 
 // src/editor-parts.ts
-function helperOf(text, name) {
+function helperOf(text, name, title = "") {
   const key = `editor.${name}_helper`;
   const helper = text(key);
-  return helper === key ? void 0 : helper;
+  return helper === key ? void 0 : helper.replace("{title}", () => title);
 }
 function dropdown(name, values, text) {
   return {
@@ -618,18 +618,6 @@ function dropdown(name, values, text) {
 }
 function layoutField(layouts, text) {
   return dropdown("layout", layouts, text);
-}
-function interactionsSection() {
-  return {
-    type: "expandable",
-    name: "interactions",
-    flatten: true,
-    schema: [
-      { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
-      { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
-      { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } }
-    ]
-  };
 }
 var TYPING_MS = 350;
 function typedOnly(after, before, texts) {
@@ -845,6 +833,7 @@ var en_default = {
     description: "An electricity meter's phases. Current against the main fuse, voltage within its band and power, now and over the last hours.",
     title: "Grid",
     invalid_configuration: "Invalid configuration. Give one to three phases, each with its current sensor.",
+    invalid_icon_color: "Invalid icon_color. It must be true or false.",
     removed_options: "The options {options} are no longer used. The card's height comes from a sections view's rows, or from rows elsewhere.",
     total: "Total",
     window: "{hours} h",
@@ -853,7 +842,11 @@ var en_default = {
     voltage_range: "{hours} h: {min}\u2013{max}",
     tip_mean: "{value} on average",
     tip_range: "range {min}\u2013{max}",
-    no_data: "No reading"
+    no_reading: "No reading",
+    no_data: "No data",
+    missing_one: "Sensor not found",
+    missing_other: "{count} sensors not found",
+    choose_sensor: "Select a current sensor in the card's settings"
   },
   editor: {
     layout: "Layout",
@@ -861,8 +854,9 @@ var en_default = {
     layout_compact: "Compact",
     layout_line: "Line",
     title: "Title",
-    title_helper: "Left empty, the title shown is Grid. If a space is set as its content, the title is hidden.",
+    title_helper: "Left empty, the title shown is {title}. If a space is set as its content, the title is hidden. With no title, no icon and no total power the whole header is hidden.",
     icon: "Icon",
+    icon_color: "Colour the icon by state",
     phases: "Phases",
     phases_none: "No phases",
     phase_add: "Add a phase",
@@ -886,11 +880,7 @@ var en_default = {
     compact_chart: "Chart",
     compact_chart_phases: "The phases' power stacked",
     compact_chart_total: "The total power",
-    compact_chart_helper: "Stacked needs a power sensor for every phase, otherwise the total power is shown",
-    interactions: "Interactions",
-    tap_action: "Tap",
-    hold_action: "Long press",
-    double_tap_action: "Double tap"
+    compact_chart_helper: "Stacked needs a power sensor for every phase, otherwise the total power is shown"
   }
 };
 
@@ -901,6 +891,7 @@ var fi_default = {
     description: "S\xE4hk\xF6mittarin vaiheet. Virta p\xE4\xE4sulaketta vasten, j\xE4nnite sallitulla v\xE4lill\xE4 ja teho, nyt ja viime tunteina.",
     title: "S\xE4hk\xF6verkko",
     invalid_configuration: "Virheelliset asetukset. Anna yhdest\xE4 kolmeen vaihetta, kullekin virta-anturi.",
+    invalid_icon_color: "Virheellinen icon_color. Sen on oltava true tai false.",
     removed_options: "Asetuksia {options} ei en\xE4\xE4 k\xE4ytet\xE4. Kortin korkeuden antavat osiot-n\xE4kym\xE4n rivit tai muualla rows.",
     total: "Yhteens\xE4",
     window: "{hours} h",
@@ -909,7 +900,11 @@ var fi_default = {
     voltage_range: "{hours} h: {min}\u2013{max}",
     tip_mean: "{value} keskim\xE4\xE4rin",
     tip_range: "vaihteluv\xE4li {min}\u2013{max}",
-    no_data: "Ei lukemaa"
+    no_reading: "Ei lukemaa",
+    no_data: "Ei tietoja",
+    missing_one: "Anturia ei l\xF6ydy",
+    missing_other: "{count} anturia ei l\xF6ydy",
+    choose_sensor: "Valitse virta-anturi kortin asetuksista"
   },
   editor: {
     layout: "Asettelu",
@@ -917,8 +912,9 @@ var fi_default = {
     layout_compact: "Tiivis",
     layout_line: "Rivi",
     title: "Otsikko",
-    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n S\xE4hk\xF6verkko. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan.",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n {title}. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan. Ilman otsikkoa, kuvaketta ja kokonaistehoa koko otsikkorivi piilotetaan.",
     icon: "Kuvake",
+    icon_color: "V\xE4rit\xE4 kuvake tilan mukaan",
     phases: "Vaiheet",
     phases_none: "Ei vaiheita",
     phase_add: "Lis\xE4\xE4 vaihe",
@@ -942,11 +938,7 @@ var fi_default = {
     compact_chart: "Kaavio",
     compact_chart_phases: "Vaiheiden tehot pinottuna",
     compact_chart_total: "Kokonaisteho",
-    compact_chart_helper: "Pinottuna vaatii jokaiselle vaiheelle teho-anturin, muuten n\xE4ytet\xE4\xE4n kokonaisteho",
-    interactions: "Toiminnot",
-    tap_action: "Napautus",
-    hold_action: "Pitk\xE4 painallus",
-    double_tap_action: "Kaksoisnapautus"
+    compact_chart_helper: "Pinottuna vaatii jokaiselle vaiheelle teho-anturin, muuten n\xE4ytet\xE4\xE4n kokonaisteho"
   }
 };
 
@@ -985,6 +977,7 @@ function browserLanguage() {
 }
 
 // src/meter.ts
+var DEFAULT_ICON = "mdi:transmission-tower";
 var DEFAULT_FUSE = 25;
 var DEFAULT_NOMINAL_VOLTAGE = 230;
 var DEFAULT_HOURS = 24;
@@ -1082,6 +1075,9 @@ function stackOf(series) {
     });
   });
 }
+function iconOf(config) {
+  return (config.icon ?? DEFAULT_ICON).trim();
+}
 function totalPowerOf(config) {
   return config.power || (config.phases.length === 1 ? config.phases[0].power : void 0);
 }
@@ -1120,16 +1116,17 @@ function hasTotal(phases, power) {
 function numbersOf(phase) {
   return NAME_CURRENT + (phase.power ? LINE : 0) + PEAK_GAP + LINE + (phase.power ? LINE : 0) - LAST_LINE_TRIM;
 }
-function fullContent(phases, chart, total = true) {
+function fullContent(phases, chart, total = true, header = true) {
   const each = phases.map((phase) => PART_GAP + PHASE_EDGE + Math.max(numbersOf(phase), (phase.voltage ? VOLTAGE : 0) + chart));
-  return EDGES + HEADER + (total ? PART_GAP + TOTAL : 0) + each.reduce((sum, h3) => sum + h3, 0);
+  const parts = EDGES + (header ? HEADER : 0) + (total ? PART_GAP + TOTAL : 0) + each.reduce((sum, h3) => sum + h3, 0);
+  return header ? parts : parts - PART_GAP;
 }
 function compactContent(chart) {
   return EDGES + HEADER + PART_GAP + 8 + PART_GAP + chart + PART_GAP + CHIPS;
 }
-function leastHeight(layout, phases, total = true) {
+function leastHeight(layout, phases, total = true, header = true) {
   if (layout === "line") return ROW;
-  return layout === "compact" ? compactContent(CHART_LEAST) : fullContent(phases, CHART_LEAST, total);
+  return layout === "compact" ? compactContent(CHART_LEAST) : fullContent(phases, CHART_LEAST, total, header);
 }
 function rowsFor(pixels) {
   return Math.ceil((pixels + ROW_GAP) / (ROW + ROW_GAP) - 1e-9);
@@ -1137,17 +1134,17 @@ function rowsFor(pixels) {
 function heightOf(rows) {
   return rows * (ROW + ROW_GAP) - ROW_GAP;
 }
-function rowRange(layout, phases, total = true) {
+function rowRange(layout, phases, total = true, header = true) {
   if (layout === "line") return { least: 1, preferred: 1 };
   if (layout === "compact") {
     const least2 = rowsFor(compactContent(CHART_LEAST));
     return { least: least2, preferred: least2 };
   }
-  const least = rowsFor(fullContent(phases, CHART_LEAST, total));
-  return { least, preferred: Math.max(least, rowsFor(fullContent(phases, CHART_DEFAULT, total))) };
+  const least = rowsFor(fullContent(phases, CHART_LEAST, total, header));
+  return { least, preferred: Math.max(least, rowsFor(fullContent(phases, CHART_DEFAULT, total, header))) };
 }
-function rowsOf(layout, phases, given, total = true) {
-  const { least, preferred } = rowRange(layout, phases, total);
+function rowsOf(layout, phases, given, total = true, header = true) {
+  const { least, preferred } = rowRange(layout, phases, total, header);
   if (layout === "line") return 1;
   return given === void 0 ? preferred : Math.max(least, Math.round(given));
 }
@@ -1155,8 +1152,13 @@ function rowsOf(layout, phases, given, total = true) {
 // src/editor.ts
 var MAX_PHASES = 3;
 var sensor = (device_class) => ({ entity: { filter: { domain: "sensor", device_class } } });
-function topSchema(text) {
-  return [layoutField(LAYOUTS, text), { name: "title", selector: { text: {} } }, { name: "icon", selector: { icon: {} } }];
+function topSchema(config, text) {
+  return [
+    layoutField(LAYOUTS, text),
+    { name: "title", selector: { text: {} } },
+    { name: "icon", selector: { icon: {} } },
+    ...iconOf(config) ? [{ name: "icon_color", selector: { boolean: {} } }] : []
+  ];
 }
 function phaseSchema(layout) {
   return [
@@ -1174,12 +1176,13 @@ function restSchema(layout, text) {
     ...layout === "full" ? [{ name: "nominal_voltage", selector: box("V", 1e3) }] : [],
     { name: "hours_to_show", selector: box("h", 168) },
     ...layout === "full" ? [{ name: "show_range", selector: { boolean: {} } }] : [],
-    ...layout === "compact" ? [dropdown("compact_chart", ["phases", "total"], text)] : [],
-    interactionsSection()
+    ...layout === "compact" ? [dropdown("compact_chart", ["phases", "total"], text)] : []
   ];
 }
 var DEFAULTS = {
   layout: "full",
+  icon: DEFAULT_ICON,
+  icon_color: true,
   fuse: DEFAULT_FUSE,
   nominal_voltage: DEFAULT_NOMINAL_VOLTAGE,
   hours_to_show: DEFAULT_HOURS,
@@ -1193,9 +1196,9 @@ function formData(config) {
 }
 function configOf(data, phases) {
   const { total_power: power, ...rest } = data;
-  const config = { ...rest, power, phases };
+  const config = { ...rest, icon: rest.icon ?? "", power, phases };
   for (const [key, value] of Object.entries(DEFAULTS)) if (config[key] === value) delete config[key];
-  for (const key of ["icon", "power", "fuse", "nominal_voltage", "hours_to_show"]) if (empty(config[key])) delete config[key];
+  for (const key of ["power", "fuse", "nominal_voltage", "hours_to_show"]) if (empty(config[key])) delete config[key];
   if (config.title == null) delete config.title;
   return config;
 }
@@ -1223,10 +1226,10 @@ var ElectricityMeterCardEditor = class extends i4 {
                 .data=${formData(this.config)}
                 .schema=${schema}
                 .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry) => helperOf(text, entry.name)}
+                .computeHelper=${(entry) => helperOf(text, entry.name, text("common.title"))}
                 @value-changed=${this.valueChanged}
             ></ha-form>`;
-    return b2`${form(topSchema(text))} ${this.phaseList()} ${form(restSchema(this.layoutName, text))}`;
+    return b2`${form(topSchema(this.config, text))} ${this.phaseList()} ${form(restSchema(this.layoutName, text))}`;
   }
   /** The phases, each a row that opens its sensors under it. A fourth can't be added. */
   phaseList() {
@@ -1330,61 +1333,6 @@ ElectricityMeterCardEditor = __decorateClass([
   t3("electricity-meter-card-editor")
 ], ElectricityMeterCardEditor);
 
-// src/actions.ts
-var HOLD_MS = 500;
-var DOUBLE_TAP_MS = 250;
-function hasAction(action) {
-  return action !== void 0 && action.action !== "none";
-}
-function isTappable(config) {
-  return config.tap_action === void 0 || hasAction(config.tap_action) || hasAction(config.hold_action) || hasAction(config.double_tap_action);
-}
-var GestureDetector = class {
-  constructor(config, fire) {
-    this.config = config;
-    this.fire = fire;
-    this.held = false;
-  }
-  pointerDown(event) {
-    this.held = false;
-    clearTimeout(this.holdTimer);
-    if (event.button === 0 && hasAction(this.config()?.hold_action)) {
-      this.holdTimer = setTimeout(() => {
-        this.held = true;
-        this.fire("hold");
-      }, HOLD_MS);
-    }
-  }
-  pointerUp() {
-    clearTimeout(this.holdTimer);
-  }
-  click() {
-    if (this.held) {
-      this.held = false;
-      return;
-    }
-    if (!hasAction(this.config()?.double_tap_action)) {
-      this.fire("tap");
-      return;
-    }
-    if (this.tapTimer !== void 0) {
-      clearTimeout(this.tapTimer);
-      this.tapTimer = void 0;
-      this.fire("double_tap");
-      return;
-    }
-    this.tapTimer = setTimeout(() => {
-      this.tapTimer = void 0;
-      this.fire("tap");
-    }, DOUBLE_TAP_MS);
-  }
-  dispose() {
-    clearTimeout(this.holdTimer);
-    clearTimeout(this.tapTimer);
-    this.tapTimer = void 0;
-  }
-};
-
 // src/look.ts
 var lookHeader = /* @__PURE__ */ (() => i`
     .look-header {
@@ -1454,9 +1402,11 @@ var lookLine = /* @__PURE__ */ (() => i`
     }
 
     /* A line inside a card of 56 px, rather than the card itself, has what the card's border leaves, or it runs past the
-       card's inside and its content sits below the middle. */
+       card's inside and its content sits below the middle. A panel view and some themes set the border's width to a 0
+       without a unit, which makes the sum invalid, so the least height fills the card where a line has no disc. */
     .look-line.look-line-inset {
         height: calc(56px - 2 * var(--ha-card-border-width, 1px));
+        min-height: min(56px, 100%);
     }
 
     .look-line-main {
@@ -1611,6 +1561,208 @@ var lookTip = /* @__PURE__ */ (() => i`
         display: none;
     }
 `)();
+var PROBLEM_ICONS = {
+  /** Nothing has been chosen in the card's settings yet. */
+  setup: "mdi:cog-outline",
+  /** What is chosen doesn't exist, or the card can't draw it. */
+  missing: "mdi:help-circle-outline",
+  /** It exists, but has no data right now. */
+  unavailable: "mdi:cloud-off-outline"
+};
+var IDS_GAP_PX = 6;
+var IDS_EDGE_PX = 8;
+var lookMessage = /* @__PURE__ */ (() => i`
+    .look-message {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+
+    .look-message > ha-icon {
+        flex: none;
+        display: flex;
+    }
+
+    .look-message-text {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .look-header + .look-message:not(.look-middle) {
+        margin-top: 8px;
+    }
+
+    .look-message.look-middle {
+        flex: 1 1 auto;
+        box-sizing: border-box;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .look-message.look-middle:not(.look-beside) {
+        flex-direction: column;
+        gap: 6px;
+        --mdc-icon-size: 24px;
+    }
+
+    .look-plot > .look-message.look-middle {
+        position: absolute;
+        inset: 0;
+        padding: 0 12px;
+    }
+
+    /* Beside its icon the text has one line, and the button after it stays whole. */
+    .look-message.look-beside .look-message-text {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .look-message.look-beside .look-message-words {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* A 24 px target that leaves the line 18 px high. */
+    .look-ids-button {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 24px;
+        height: 24px;
+        margin: -3px 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        vertical-align: middle;
+        line-height: 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-ids-button ha-icon {
+        display: flex;
+    }
+
+    .look-ids-button.look-pinned {
+        background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent);
+    }
+
+    .look-ids-button:focus-visible {
+        outline: 2px solid var(--primary-color);
+    }
+
+    @media (hover: hover) {
+        .look-ids-button:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent);
+        }
+    }
+
+    /* The tooltip's box, in the top layer, where no card clips it. */
+    .look-ids {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        box-sizing: border-box;
+        max-width: calc(100vw - 16px);
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+        background: var(--card-background-color, #fff);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        color: var(--primary-text-color);
+        font-size: 11px;
+        line-height: 15px;
+        text-align: start;
+        overflow-wrap: anywhere;
+        user-select: text;
+    }
+`)();
+var shownIds;
+function hideIds() {
+  shownIds?.togglePopover(false);
+}
+function showIds(button) {
+  const popup = button.nextElementSibling;
+  popup.togglePopover(true);
+  const at = button.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = popup;
+  const left = Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - IDS_EDGE_PX);
+  const above = at.top - IDS_GAP_PX - height;
+  popup.style.left = `${Math.max(left, IDS_EDGE_PX)}px`;
+  popup.style.top = `${above >= IDS_EDGE_PX ? above : at.bottom + IDS_GAP_PX}px`;
+  shownIds = popup;
+  window.addEventListener("scroll", hideIds, true);
+}
+function enterIds(event) {
+  const button = event.currentTarget;
+  button.popoverTargetElement = button.nextElementSibling;
+  if (event.pointerType === "mouse" && !button.classList.contains("look-pinned")) showIds(button);
+}
+function leaveIds(event) {
+  const button = event.currentTarget;
+  if (event.pointerType === "mouse" && !button.classList.contains("look-pinned")) {
+    button.nextElementSibling.togglePopover(false);
+  }
+}
+function pinIds(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  const button = event.currentTarget;
+  if (button.classList.toggle("look-pinned")) showIds(button);
+  else button.nextElementSibling.togglePopover(false);
+}
+function closingIds(event) {
+  if (event.newState !== "closed") return;
+  const popup = event.currentTarget;
+  popup.previousElementSibling?.classList.remove("look-pinned");
+  if (shownIds === popup) {
+    shownIds = void 0;
+    window.removeEventListener("scroll", hideIds, true);
+  }
+}
+function idsInfo(ids) {
+  return b2`<button
+            class="look-ids-button"
+            type="button"
+            aria-label=${ids.join(", ")}
+            @pointerenter=${enterIds}
+            @pointerleave=${leaveIds}
+            @click=${pinIds}
+        >
+            <ha-icon icon="mdi:information-outline"></ha-icon>
+        </button>
+        <div class="look-ids" popover="auto" @beforetoggle=${closingIds} @click=${(event) => event.stopPropagation()}>
+            ${ids.map((id) => b2`<div>${id}</div>`)}
+        </div>`;
+}
+function message(classes, icon, text, ids) {
+  return b2`<div class="look-message ${classes}">
+        <ha-icon icon=${icon}></ha-icon>
+        <div class="look-message-text">
+            <span class="look-message-words" title=${classes.includes("look-beside") ? text : A}>${text}</span>
+            ${ids.length ? idsInfo(ids) : A}
+        </div>
+    </div>`;
+}
+function problem(kind, text, { ids = [], beside = false } = {}) {
+  return message(beside ? "look-middle look-beside" : "look-middle", PROBLEM_ICONS[kind], text, ids);
+}
+function nothingToShow(icon, text, { middle = false, beside = false } = {}) {
+  return message(`${middle ? "look-middle" : ""} ${middle && beside ? "look-beside" : ""}`.trim(), icon, text, []);
+}
 
 // src/electricity-meter-card.ts
 console.info(
@@ -1635,6 +1787,7 @@ var NARROW_PX = 400;
 var PLATE_GAP = 6;
 var TIP_GAP = 6;
 var TIP_EDGE = 4;
+var MESSAGE_PX = 52;
 var MAX_ICON = "mdi:format-vertical-align-top";
 var ElectricityMeterCard = class extends i4 {
   constructor() {
@@ -1643,11 +1796,13 @@ var ElectricityMeterCard = class extends i4 {
     this.narrow = false;
     this.titleFits = true;
     this.legendFits = true;
+    this.lowCharts = false;
     this.periodsFor = "";
     this.fetchedFor = "";
     this.fetchedAt = 0;
     this.fetching = false;
-    this.gestures = /* @__PURE__ */ new Map();
+    /** The number formats by language and decimals, and the time format, as a redraw writes dozens of both. */
+    this.formats = /* @__PURE__ */ new Map();
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
     this.tapElsewhere = (event) => {
       const plots = [...this.renderRoot.querySelectorAll(".plot")];
@@ -1682,7 +1837,10 @@ var ElectricityMeterCard = class extends i4 {
     phases.some((phase) => !phase || typeof phase.current !== "string") || !number(config.fuse) || !number(config.nominal_voltage) || !number(config.hours_to_show) || !number(config.rows) || !number(config.height) || config.layout !== void 0 && !LAYOUTS.includes(config.layout) || config.compact_chart !== void 0 && !["phases", "total"].includes(config.compact_chart)) {
       throw new Error(translate(lang, "common.invalid_configuration"));
     }
+    if (config.icon_color != null && typeof config.icon_color !== "boolean")
+      throw new Error(translate(lang, "common.invalid_icon_color"));
     this.config = { ...config, phases: phases.map((phase) => ({ ...phase })) };
+    if (config.title != null) this.config.title = String(config.title);
   }
   get layoutName() {
     return this.config?.layout ?? "full";
@@ -1694,14 +1852,14 @@ var ElectricityMeterCard = class extends i4 {
     return this.config?.rows;
   }
   get rows() {
-    return rowsOf(this.layoutName, this.config?.phases ?? [], this.givenRows, this.hasTotal);
+    return rowsOf(this.layoutName, this.config?.phases ?? [], this.givenRows, this.hasTotal, this.hasHeader);
   }
   /** A `height` in pixels, raised to what the content needs, while the layout tab's rows don't hold the card. The line has none. */
   get pixels() {
     const height = this.config?.height;
     if (height === void 0 || this.layoutName === "line") return void 0;
     if (this.layout === "grid" && typeof this.config?.grid_options?.rows === "number") return void 0;
-    return Math.max(height, leastHeight(this.layoutName, this.config?.phases ?? [], this.hasTotal));
+    return Math.max(height, leastHeight(this.layoutName, this.config?.phases ?? [], this.hasTotal, this.hasHeader));
   }
   /** The card's height in pixels: a `height`, or its rows. */
   get heightPx() {
@@ -1712,9 +1870,10 @@ var ElectricityMeterCard = class extends i4 {
     return (this.heightPx - 1) / 50;
   }
   getGridOptions() {
-    if (this.layoutName === "line") return { columns: 12, min_columns: 12, rows: 1, min_rows: 1, max_rows: 1 };
-    const { least } = rowRange(this.layoutName, this.config?.phases ?? [], this.hasTotal);
-    return { columns: 12, min_columns: 12, rows: this.pixels === void 0 ? this.rows : rowsFor(this.pixels), min_rows: least };
+    if (this.layoutName === "line") return { columns: 12, min_columns: 12, max_columns: 12, rows: 1, min_rows: 1, max_rows: 1 };
+    const { least } = rowRange(this.layoutName, this.config?.phases ?? [], this.hasTotal, this.hasHeader);
+    const rows = this.pixels === void 0 ? this.rows : rowsFor(this.pixels);
+    return { columns: 12, min_columns: 12, max_columns: 12, rows, min_rows: least };
   }
   get fuse() {
     return this.config?.fuse ?? DEFAULT_FUSE;
@@ -1735,6 +1894,14 @@ var ElectricityMeterCard = class extends i4 {
   /** Whether there is a total power to show. Without one the card leaves the total out and charts the phases' currents. */
   get hasTotal() {
     return hasTotal(this.config?.phases ?? [], this.config?.power);
+  }
+  /** The title, the card's own when the option is left out. A title of only spaces is none. */
+  get shownTitle() {
+    return (this.config?.title ?? this.text("common.title")).trim();
+  }
+  /** Whether there is anything for the header row: the total, a title or an icon. */
+  get hasHeader() {
+    return this.hasTotal || this.shownTitle !== "" || this.config !== void 0 && iconOf(this.config) !== "";
   }
   /** Whether the compact chart stacks the phases' power, as `stackedOf` has it. */
   get stacked() {
@@ -1760,7 +1927,6 @@ var ElectricityMeterCard = class extends i4 {
     document.removeEventListener("pointerdown", this.tapElsewhere, true);
     this.resizes?.disconnect();
     cancelAnimationFrame(this.frame ?? 0);
-    for (const gestures of this.gestures.values()) gestures.dispose();
   }
   shouldUpdate(changed) {
     if (changed.size > 1 || !changed.has("hass")) return true;
@@ -1776,9 +1942,12 @@ var ElectricityMeterCard = class extends i4 {
   get fetchKey() {
     return `${this.statisticIds}|${this.hours}`;
   }
-  /** A sensor's periods, only while they were fetched for the sensors and window set now, so a change never draws old ones. */
+  /**
+   * A sensor's periods, only while they were fetched for the sensors and window set now, so a change never draws old ones.
+   * A sensor that is gone has none, though the recorder still has its history.
+   */
   series(id) {
-    return id && this.periodsFor === this.fetchKey && this.periods.get(id) || [];
+    return id && this.hass?.states[id] && this.periodsFor === this.fetchKey && this.periods.get(id) || [];
   }
   willUpdate() {
     if (!this.hass || !this.config) return;
@@ -1806,6 +1975,10 @@ var ElectricityMeterCard = class extends i4 {
       this.periodsFor = key;
     } catch (error) {
       console.warn("electricity-meter-card: no statistics", error);
+      if (this.periodsFor !== key) {
+        this.periodsFor = key;
+        this.periods = /* @__PURE__ */ new Map();
+      }
     } finally {
       this.fetchedFor = key;
       this.fetchedAt = now;
@@ -1824,8 +1997,9 @@ var ElectricityMeterCard = class extends i4 {
   }
   /**
    * The card's width decides its padding, in the line whether the title fits whole, and in the compact chart whether the
-   * legend fits beside the window, where the phases' chips name the colours anyway. Neither is taken out, so each keeps
-   * its width while measured and the card doesn't switch back and forth.
+   * legend fits beside the window, where the phases' chips name the colours anyway. The title and the legend are hidden
+   * rather than taken out, so each keeps its width while measured and the card doesn't switch back and forth. The lowest
+   * chart's height decides how a message is laid out in them all.
    */
   measure() {
     const card = this.renderRoot.querySelector("ha-card");
@@ -1835,6 +2009,8 @@ var ElectricityMeterCard = class extends i4 {
     const title = card.querySelector(".line-title");
     const fits = !title || title.scrollWidth <= title.clientWidth;
     if (fits !== this.titleFits) this.titleFits = fits;
+    const low = [...card.querySelectorAll(".plot")].some((plot) => plot.clientHeight < MESSAGE_PX);
+    if (low !== this.lowCharts) this.lowCharts = low;
     const legend = card.querySelector(".key-legend");
     if (legend) {
       const plot = legend.closest(".plot");
@@ -1849,6 +2025,12 @@ var ElectricityMeterCard = class extends i4 {
     if (!this.config || !this.hass) return A;
     const style = `height: ${this.heightPx}px`;
     const narrow = this.narrow ? "narrow" : "";
+    const trouble = this.trouble();
+    if (trouble) {
+      if (this.layoutName === "line")
+        return b2`<ha-card class="line"><div class="look-line look-line-inset">${trouble}</div></ha-card>`;
+      return b2`<ha-card class=${narrow} style=${style}>${this.header(false)} ${trouble}</ha-card>`;
+    }
     if (this.layoutName === "line") return this.line();
     const now = Date.now();
     const start = now - this.hours * 36e5;
@@ -1866,9 +2048,51 @@ var ElectricityMeterCard = class extends i4 {
             ${phases.map((phase, index) => this.phase(phase, index, index === phases.length - 1, start, now))} ${this.popup()}
         </ha-card>`;
   }
+  /** The sensors whose readings the layout shows, the voltages in the full layout only, and the phases' power where it is drawn or added up. */
+  get shown() {
+    const { phases, power } = this.config;
+    const full = this.layoutName === "full";
+    const powers = full || this.layoutName === "compact" && this.stacked || !power && this.hasTotal;
+    const ids = phases.flatMap((p3) => [p3.current, full ? p3.voltage : void 0, powers ? p3.power : void 0]);
+    return [...new Set([...ids, power].filter((id) => Boolean(id)))];
+  }
+  /** Those of the sensors Home Assistant doesn't have. */
+  missing(ids) {
+    return ids.filter((id) => Boolean(id) && !this.hass.states[id]);
+  }
+  /** What keeps the card from showing anything: no sensor chosen yet, or none of the chosen ones there. */
+  trouble() {
+    const beside = this.layoutName === "line";
+    const shown = this.shown;
+    if (!shown.length) return problem("setup", this.text("common.choose_sensor"), { beside });
+    const missing = this.missing(shown);
+    return missing.length === shown.length ? problem("missing", this.missingText(missing), { ids: missing, beside }) : void 0;
+  }
+  missingText(ids) {
+    return ids.length === 1 ? this.text("common.missing_one") : this.format("common.missing_other", { count: this.number(ids.length, 0) });
+  }
+  /** What a chart without periods says: its sensors not chosen or not there, or nothing in the recorder. Otherwise nothing. */
+  chartMessage(ids, periods) {
+    if (periods.length) return void 0;
+    const beside = this.lowCharts;
+    if (!ids.some(Boolean)) return problem("setup", this.text("common.choose_sensor"), { beside });
+    const missing = this.missing(ids);
+    if (missing.length) return problem("missing", this.missingText(missing), { ids: missing, beside });
+    if (this.periodsFor !== this.fetchKey) return void 0;
+    return nothingToShow("mdi:chart-line", this.text("common.no_data"), { middle: true, beside });
+  }
+  /** An info button with the IDs of those of the sensors that are missing, or nothing. */
+  missingInfo(ids) {
+    const missing = this.missing(ids);
+    return missing.length ? idsInfo(missing) : A;
+  }
   popup() {
     return b2`<div class="marker" hidden></div>
             <div class="look-tip" role="tooltip" hidden></div>`;
+  }
+  /** The sensors the total comes from. */
+  get totalSensors() {
+    return this.totalPower ? [this.totalPower] : this.config.phases.map((phase) => phase.power);
   }
   /** The total power now: the total sensor's, or with none the phases' power added up when every phase has one. */
   total() {
@@ -1881,19 +2105,43 @@ var ElectricityMeterCard = class extends i4 {
       return sum === null || value === null ? null : sum + value;
     }, 0);
   }
-  /** The title, its icon in a disc, and the total power at the right, which opens the total power's sensor. */
-  header() {
+  /** How loaded the meter is: the total against what the fuse allows, or without a total the most loaded phase. */
+  overallLevel() {
+    if (this.hasTotal) {
+      const total = this.total();
+      return total === null ? "" : level(total, this.maxKw);
+    }
+    const currents = this.config.phases.map((phase) => phase.current ? reading(this.hass.states[phase.current], "current") : null);
+    const known = currents.filter((current) => current !== null);
+    return known.length ? level(Math.max(...known), this.fuse) : "";
+  }
+  /** The card's icon, in the colour of how loaded the meter is unless the user has turned that off, or nothing for an emptied icon. */
+  disc() {
+    const icon = iconOf(this.config);
+    if (!icon) return A;
+    const state = this.config.icon_color === false ? "" : this.overallLevel();
+    return b2`<span class="look-disc" style=${state ? `--look-state: var(--em-${state})` : A}
+            ><ha-icon icon=${icon}></ha-icon
+        ></span>`;
+  }
+  /**
+   * The title, its icon in a disc, and the total power at the right, which opens the total power's sensor. Nothing when
+   * there is none of them. `readings` is off while a problem keeps the card from showing any.
+   */
+  header(readings = true) {
     const total = this.total();
-    const title = (this.config.title ?? this.text("common.title")).trim();
-    const icon = this.config.icon || "mdi:transmission-tower";
+    const title = this.shownTitle;
+    const withTotal = readings && this.hasTotal;
+    if (!title && !withTotal && !iconOf(this.config)) return A;
     return b2`<div class="look-header">
-            <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>
+            ${this.disc()}
             <span class="look-title" title=${title}>${title}</span>
-            ${this.hasTotal ? this.tappable(
+            ${withTotal ? b2`${this.missingInfo(this.totalSensors)}${this.opener(
       this.totalPower,
+      this.text("common.total"),
       b2`<span class="big">${total === null ? "\u2013" : this.number(total, 2)}<small>kW</small></span>`,
       "total-now"
-    ) : A}
+    )}` : A}
         </div>`;
   }
   /** The total's bar against the most the fuse allows, its maximum as a tick, and in the full layout its labels under it. */
@@ -1930,18 +2178,19 @@ var ElectricityMeterCard = class extends i4 {
     const currents = this.series(phase.current);
     const top = Math.max(peakOf(currents)?.max ?? 0, current ?? 0);
     const topLevel = level(top, this.fuse);
-    const powerTop = phase.power ? Math.max(peakOf(this.series(phase.power))?.max ?? 0, power ?? 0) : null;
+    const powerPeak = peakOf(this.series(phase.power))?.max ?? null;
+    const powerTop = powerPeak === null && power === null ? null : Math.max(powerPeak ?? 0, power ?? 0);
     const name = phase.name || `L${index + 1}`;
     const peaks = currents.length || current !== null;
     const numbers = b2`<span class="name" title=${name}><span class="name-text">${name}</span></span>
             <span class="current ${current === null ? "" : level(current, this.fuse)}"
                 >${current === null ? "\u2013" : `${this.number(current, 1)} A`}</span
             >
-            ${power === null ? A : b2`<span class="sub">${this.power(power)}</span>`}
+            ${this.missing([phase.power]).length ? b2`<span class="sub gone">– ${this.missingInfo([phase.power])}</span>` : phase.power ? b2`<span class="sub">${power === null ? "\u2013" : this.power(power)}</span>` : A}
             ${peaks ? b2`<span class="sub peak ${topLevel === "ok" ? "" : topLevel}">${this.maxIcon()}${this.number(top, 1)} A</span>` : A}
             ${peaks && powerTop !== null ? b2`<span class="sub">${this.maxIcon()}${this.power(powerTop)}</span>` : A}`;
     return b2`<div class="phase" style="--em-phase: var(--em-phase-${index + 1})">
-            ${this.tappable(phase.current || void 0, numbers, "now")}
+            ${this.opener(phase.current, name, numbers, "now")}
             <div class="vbar">
                 <div class="clip">
                     <div
@@ -1954,44 +2203,19 @@ var ElectricityMeterCard = class extends i4 {
             ${phase.voltage ? this.voltage(phase.voltage) : A} ${this.chart(phase, name, currents, start, now, last)}
         </div>`;
   }
-  /** A part that stands for an entity, which takes tap, hold and double tap, or the part alone with no entity or no tap. */
-  tappable(entity, content, part) {
-    if (!entity || !isTappable(this.config)) return b2`<div class=${part}>${content}</div>`;
-    const gestures = this.gesturesFor(entity);
-    return b2`<div
-            class="${part} tap"
-            role="button"
-            tabindex="0"
-            @pointerdown=${(event) => gestures.pointerDown(event)}
-            @pointerup=${() => gestures.pointerUp()}
-            @pointercancel=${() => gestures.pointerUp()}
-            @pointerleave=${() => gestures.pointerUp()}
-            @click=${() => gestures.click()}
-            @keydown=${(event) => (event.key === "Enter" || event.key === " ") && (event.preventDefault(), gestures.click())}
-        >
-            ${content}
+  /**
+   * A part that stands for a sensor, whose details a click opens, or the part alone without a sensor that is there. The
+   * clicks are taken by the whole part, so a tooltip in it takes none away. The button in it is for the keyboard, whose
+   * click ends up here too.
+   */
+  opener(entity, label, content, part) {
+    if (!entity || !this.hass.states[entity]) return b2`<div class=${part}>${content}</div>`;
+    return b2`<div class="${part} tap" @click=${() => this.open(entity)}>
+            <button class="cover" type="button" aria-label=${label}></button>${content}
         </div>`;
   }
-  gesturesFor(entity) {
-    let detector = this.gestures.get(entity);
-    if (!detector) {
-      detector = new GestureDetector(
-        () => this.config,
-        (gesture) => this.act(entity, gesture)
-      );
-      this.gestures.set(entity, detector);
-    }
-    return detector;
-  }
-  act(entity, gesture) {
-    const { tap_action, hold_action, double_tap_action } = this.config ?? {};
-    this.dispatchEvent(
-      new CustomEvent("hass-action", {
-        detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
-        bubbles: true,
-        composed: true
-      })
-    );
+  open(entityId) {
+    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
   }
   /** The hours inside a chart along its bottom: the window's start, its quarters and now. */
   axis(start, now) {
@@ -2034,6 +2258,8 @@ var ElectricityMeterCard = class extends i4 {
       }
     };
     const on = this.plotEvents(chart, start, span);
+    const message2 = this.chartMessage([phase.current], currents);
+    if (message2) return b2`<div class="look-plot plot empty">${message2}</div>`;
     return b2`<div
             class="look-plot plot"
             @pointermove=${on.move}
@@ -2115,6 +2341,8 @@ var ElectricityMeterCard = class extends i4 {
       };
     }
     const on = this.plotEvents(chart, start, span);
+    const message2 = this.chartMessage(this.stacked ? phases.map((phase) => phase.power) : [this.totalPower], chart.periods);
+    if (message2) return b2`<div class="look-plot plot compact-plot empty">${message2}</div>`;
     return b2`<div
             class="look-plot plot compact-plot"
             @pointermove=${on.move}
@@ -2158,10 +2386,10 @@ var ElectricityMeterCard = class extends i4 {
                 <span class="name" title=${phase.name || `L${index + 1}`}
                     ><span class="name-text">${phase.name || `L${index + 1}`}</span></span
                 >
-                <span class="current">${current === null ? "\u2013" : `${this.number(current, 1)} A`}</span>
+                <span class="current">${current === null ? "\u2013" : `${this.number(current, 1)} A`}${this.missingInfo([phase.current])}</span>
             </div>`;
     return b2`<div class="chip-slot" style="--em-phase: var(--em-phase-${index + 1})">
-            ${this.tappable(phase.current || void 0, content, "chip")}
+            ${this.opener(phase.current, phase.name || `L${index + 1}`, content, "chip")}
         </div>`;
   }
   /**
@@ -2171,13 +2399,9 @@ var ElectricityMeterCard = class extends i4 {
    */
   line() {
     const total = this.total();
-    const title = (this.config.title ?? this.text("common.title")).trim();
-    const icon = this.config.icon || "mdi:transmission-tower";
+    const title = this.shownTitle;
     const states = this.hass.states;
     const currents = this.config.phases.map((phase) => phase.current ? reading(states[phase.current], "current") : null);
-    const known = currents.filter((current) => current !== null);
-    const worst = known.length ? Math.max(...known) : null;
-    const lv = this.hasTotal ? total === null ? "" : level(total, this.maxKw) : worst === null ? "" : level(worst, this.fuse);
     const bars = this.config.phases.map((phase, k2) => {
       const current = currents[k2] ?? null;
       const history = this.series(phase.current);
@@ -2193,12 +2417,10 @@ var ElectricityMeterCard = class extends i4 {
     });
     const main = this.hasTotal ? b2`<span class="look-line-main">${total === null ? "\u2013" : this.number(total, 2)}<small>kW</small></span>
                   <span class="line-title ${this.titleFits ? "" : "cut"}" title=${title}>${title}</span>` : b2`<span class="look-line-main line-name" title=${title}>${title}</span>`;
-    const content = b2`<span class="look-disc" style=${lv ? `--look-state: var(--em-${lv})` : ""}
-                ><ha-icon icon=${icon}></ha-icon
-            ></span>
-            ${main}
-            <span class="lbars">${bars}</span>`;
-    return b2`<ha-card class="look-line line">${this.tappable(this.totalPower, content, "line-tap")}</ha-card>`;
+    const content = b2`${this.disc()} ${main} ${this.missingInfo(this.shown)} <span class="lbars">${bars}</span>`;
+    return b2`<ha-card class="look-line line"
+            >${this.opener(this.totalPower, this.text("common.total"), content, "line-tap")}</ha-card
+        >`;
   }
   /**
    * The compact chart without a total power: each phase's current as a line in its colour against the fuse, the window's
@@ -2241,6 +2463,11 @@ var ElectricityMeterCard = class extends i4 {
       ]
     };
     const on = this.plotEvents(chart, start, span);
+    const message2 = this.chartMessage(
+      phases.map((phase) => phase.current),
+      chart.periods
+    );
+    if (message2) return b2`<div class="look-plot plot compact-plot empty">${message2}</div>`;
     return b2`<div
             class="look-plot plot compact-plot"
             @pointermove=${on.move}
@@ -2267,17 +2494,17 @@ var ElectricityMeterCard = class extends i4 {
         </div>`;
   }
   voltage(entity) {
+    const missing = this.missing([entity]);
     const now = reading(this.hass.states[entity], "voltage");
     const range = rangeOf(this.series(entity), now);
     const low = this.nominal * (1 - VOLTAGE_SCALE);
     const high = this.nominal * (1 + VOLTAGE_SCALE);
     const at = (volts) => share(volts, low, high) * 100;
     const voltLevel = now === null ? "" : voltageLevel(now, this.nominal);
+    const said = now === null ? this.text("common.no_reading") : this.format("common.voltage_now", { voltage: `${this.number(now, 0)} V` });
     return b2`<div class="volts">
             <div class="vlabels">
-                <span class=${voltLevel === "ok" ? "" : voltLevel}>
-                    ${now === null ? this.text("common.no_data") : this.format("common.voltage_now", { voltage: `${this.number(now, 0)} V` })}
-                </span>
+                ${missing.length ? b2`<span class="gone">${this.missingText(missing)}${idsInfo(missing)}</span>` : b2`<span class=${voltLevel === "ok" ? "" : voltLevel}>${said}</span>`}
                 ${range ? b2`<span
                               >${this.format("common.voltage_range", {
       hours: this.number(this.hours, 0),
@@ -2370,14 +2597,26 @@ var ElectricityMeterCard = class extends i4 {
     return this.text(key).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
   }
   number(value, digits) {
-    return new Intl.NumberFormat(this.language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+    const key = `${this.language} ${digits}`;
+    let format = this.formats.get(key);
+    if (!format) {
+      format = new Intl.NumberFormat(this.language, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      this.formats.set(key, format);
+    }
+    return format.format(value);
   }
   /** Power in watts below a kilowatt, in kilowatts from one up. */
   power(kw) {
     return kw < 1 ? `${this.number(kw * 1e3, 0)} W` : `${this.number(kw, 2)} kW`;
   }
   time(at) {
-    return new Intl.DateTimeFormat(this.language, { hour: "2-digit", minute: "2-digit" }).format(at);
+    const key = `${this.language} time`;
+    let format = this.formats.get(key);
+    if (!format) {
+      format = new Intl.DateTimeFormat(this.language, { hour: "2-digit", minute: "2-digit" });
+      this.formats.set(key, format);
+    }
+    return format.format(at);
   }
   static get styles() {
     return [
@@ -2385,6 +2624,7 @@ var ElectricityMeterCard = class extends i4 {
       lookPlot,
       lookTip,
       lookLine,
+      lookMessage,
       i`
                 :host {
                     display: block;
@@ -2420,10 +2660,23 @@ var ElectricityMeterCard = class extends i4 {
                     color: var(--secondary-text-color);
                 }
                 .tap {
+                    position: relative;
+                    isolation: isolate;
                     cursor: pointer;
                     border-radius: 8px;
                 }
-                .tap:focus-visible {
+                /* The keyboard's button under a part that opens its sensor, so the part's tooltips and info button get the mouse. */
+                .cover {
+                    position: absolute;
+                    z-index: -1;
+                    inset: 0;
+                    padding: 0;
+                    border: 0;
+                    border-radius: inherit;
+                    background: none;
+                    cursor: inherit;
+                }
+                .cover:focus-visible {
                     outline: 2px solid var(--primary-color);
                     outline-offset: 1px;
                 }
@@ -2554,9 +2807,9 @@ var ElectricityMeterCard = class extends i4 {
                 }
 
                 /* A phase: its numbers at the left, ending level with its chart's bottom, its bar beside the chart, and its
-                   voltage over the chart. The phases share the room the card's rows leave equally, which goes to the charts. */
+                   voltage over the chart. The phases are equally tall, and what their numbers and voltages leave goes to the charts. */
                 .phase {
-                    flex: 1 0 auto;
+                    flex: 1 0 0;
                     display: grid;
                     grid-template-columns: 70px 20px minmax(0, 1fr);
                     grid-template-rows: auto minmax(${CHART_LEAST}px, 1fr);
@@ -2623,6 +2876,16 @@ var ElectricityMeterCard = class extends i4 {
                 }
                 .now .sub.peak {
                     margin-top: 6px;
+                }
+                /* The button is taller than the line, which keeps its height. */
+                .gone {
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                    height: 15px;
+                }
+                .now .gone {
+                    height: 16px;
                 }
                 .now .sub.warn {
                     color: var(--em-warn);
@@ -2691,6 +2954,9 @@ var ElectricityMeterCard = class extends i4 {
                     min-height: ${CHART_LEAST}px;
                     cursor: crosshair;
                     touch-action: pan-y;
+                }
+                .plot.empty {
+                    cursor: default;
                 }
                 .plot svg {
                     position: absolute;
@@ -2987,6 +3253,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], ElectricityMeterCard.prototype, "legendFits", 2);
+__decorateClass([
+  r5()
+], ElectricityMeterCard.prototype, "lowCharts", 2);
 ElectricityMeterCard = __decorateClass([
   t3("electricity-meter-card")
 ], ElectricityMeterCard);

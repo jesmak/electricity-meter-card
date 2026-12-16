@@ -1,6 +1,6 @@
 /**
  * The card's visual editor: its layout, title and icon, then the phases, each opening its sensors under it, then where the
- * total comes from, the fuse and the voltage, what the layout's charts show, and the interactions. A setting the chosen
+ * total comes from, the fuse and the voltage, and what the layout's charts show. A setting the chosen
  * layout has no use for is hidden and stays in the configuration. The card's rows where there is no layout tab are set in
  * YAML only.
  */
@@ -8,21 +8,11 @@ import { LitElement, css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-import {
-    dropdown,
-    editorList,
-    editorListStyle,
-    editorTools,
-    helperOf,
-    interactionsSection,
-    layoutField,
-    Typing,
-    typedOnly,
-} from "./editor-parts";
+import { dropdown, editorList, editorListStyle, editorTools, helperOf, layoutField, Typing, typedOnly } from "./editor-parts";
 import type { ItemRow, Text } from "./editor-parts";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
-import { DEFAULT_FUSE, DEFAULT_HOURS, DEFAULT_NOMINAL_VOLTAGE } from "./meter";
+import { DEFAULT_FUSE, DEFAULT_HOURS, DEFAULT_ICON, DEFAULT_NOMINAL_VOLTAGE, iconOf } from "./meter";
 import { LAYOUTS } from "./size";
 import type { Layout } from "./size";
 import type { ElectricityMeterCardConfig, PhaseConfig } from "./types";
@@ -35,9 +25,14 @@ const MAX_PHASES = 3;
 
 const sensor = (device_class: string) => ({ entity: { filter: { domain: "sensor", device_class } } });
 
-/** The layout, the title and the icon. */
-function topSchema(text: Text): unknown[] {
-    return [layoutField(LAYOUTS, text), { name: "title", selector: { text: {} } }, { name: "icon", selector: { icon: {} } }];
+/** The layout, the title and the icon, whose colour is offered only while there is an icon. */
+export function topSchema(config: ElectricityMeterCardConfig, text: Text): unknown[] {
+    return [
+        layoutField(LAYOUTS, text),
+        { name: "title", selector: { text: {} } },
+        { name: "icon", selector: { icon: {} } },
+        ...(iconOf(config) ? [{ name: "icon_color", selector: { boolean: {} } }] : []),
+    ];
 }
 
 /** A phase's sensors and name. Its voltage is shown in the full layout only. */
@@ -50,7 +45,7 @@ function phaseSchema(layout: Layout): unknown[] {
     ];
 }
 
-/** The total, the fuse and the voltage, then what the layout's charts show, then the interactions. */
+/** The total, the fuse and the voltage, then what the layout's charts show. */
 function restSchema(layout: Layout, text: Text): unknown[] {
     const box = (unit: string, max: number) => ({ number: { min: 1, max, mode: "box", unit_of_measurement: unit } });
     return [
@@ -60,12 +55,13 @@ function restSchema(layout: Layout, text: Text): unknown[] {
         { name: "hours_to_show", selector: box("h", 168) },
         ...(layout === "full" ? [{ name: "show_range", selector: { boolean: {} } }] : []),
         ...(layout === "compact" ? [dropdown("compact_chart", ["phases", "total"], text)] : []),
-        interactionsSection(),
     ];
 }
 
 const DEFAULTS: Record<string, unknown> = {
     layout: "full",
+    icon: DEFAULT_ICON,
+    icon_color: true,
     fuse: DEFAULT_FUSE,
     nominal_voltage: DEFAULT_NOMINAL_VOLTAGE,
     hours_to_show: DEFAULT_HOURS,
@@ -84,9 +80,10 @@ export function formData(config: ElectricityMeterCardConfig): Record<string, unk
 /** The forms' data as the configuration, with the defaults and empty fields left out, so it stays as short as one written by hand. */
 export function configOf(data: Record<string, unknown>, phases: PhaseConfig[]): ElectricityMeterCardConfig {
     const { total_power: power, ...rest } = data;
-    const config: Record<string, unknown> = { ...rest, power, phases };
+    // The forms show the defaults, so an icon that is gone was cleared, which is no icon.
+    const config: Record<string, unknown> = { ...rest, icon: rest.icon ?? "", power, phases };
     for (const [key, value] of Object.entries(DEFAULTS)) if (config[key] === value) delete config[key];
-    for (const key of ["icon", "power", "fuse", "nominal_voltage", "hours_to_show"]) if (empty(config[key])) delete config[key];
+    for (const key of ["power", "fuse", "nominal_voltage", "hours_to_show"]) if (empty(config[key])) delete config[key];
     // A cleared title is unset, which brings the default back. A space is kept, as it is the way to have none.
     if (config.title == null) delete config.title;
     return config as unknown as ElectricityMeterCardConfig;
@@ -123,10 +120,10 @@ export class ElectricityMeterCardEditor extends LitElement {
                 .data=${formData(this.config)}
                 .schema=${schema}
                 .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry: SchemaEntry) => helperOf(text, entry.name)}
+                .computeHelper=${(entry: SchemaEntry) => helperOf(text, entry.name, text("common.title"))}
                 @value-changed=${this.valueChanged}
             ></ha-form>`;
-        return html`${form(topSchema(text))} ${this.phaseList()} ${form(restSchema(this.layoutName, text))}`;
+        return html`${form(topSchema(this.config, text))} ${this.phaseList()} ${form(restSchema(this.layoutName, text))}`;
     }
 
     /** The phases, each a row that opens its sensors under it. A fourth can't be added. */

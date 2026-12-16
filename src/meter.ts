@@ -3,6 +3,7 @@ import type { HassEntity, StatisticRow } from "./hass";
 import type { Layout } from "./size";
 import type { ElectricityMeterCardConfig } from "./types";
 
+export const DEFAULT_ICON = "mdi:transmission-tower";
 export const DEFAULT_FUSE = 25;
 export const DEFAULT_NOMINAL_VOLTAGE = 230;
 export const DEFAULT_HOURS = 24;
@@ -184,6 +185,11 @@ export function stackOf(series: Period[][]): Layer[][] {
             return { start, lower, upper };
         });
     });
+}
+
+/** The card's icon, its own when the option is left out, or an empty text for none. */
+export function iconOf(config: ElectricityMeterCardConfig): string {
+    return (config.icon ?? DEFAULT_ICON).trim();
 }
 
 /** The total power's sensor: the configured one, or with one phase that phase's power. */

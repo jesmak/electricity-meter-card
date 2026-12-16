@@ -4,6 +4,7 @@
         "description": "An electricity meter's phases. Current against the main fuse, voltage within its band and power, now and over the last hours.",
         "title": "Grid",
         "invalid_configuration": "Invalid configuration. Give one to three phases, each with its current sensor.",
+        "invalid_icon_color": "Invalid icon_color. It must be true or false.",
         "removed_options": "The options {options} are no longer used. The card's height comes from a sections view's rows, or from rows elsewhere.",
         "total": "Total",
         "window": "{hours} h",
@@ -12,7 +13,11 @@
         "voltage_range": "{hours} h: {min}–{max}",
         "tip_mean": "{value} on average",
         "tip_range": "range {min}–{max}",
-        "no_data": "No reading"
+        "no_reading": "No reading",
+        "no_data": "No data",
+        "missing_one": "Sensor not found",
+        "missing_other": "{count} sensors not found",
+        "choose_sensor": "Select a current sensor in the card's settings"
     },
     "editor": {
         "layout": "Layout",
@@ -20,8 +25,9 @@
         "layout_compact": "Compact",
         "layout_line": "Line",
         "title": "Title",
-        "title_helper": "Left empty, the title shown is Grid. If a space is set as its content, the title is hidden.",
+        "title_helper": "Left empty, the title shown is {title}. If a space is set as its content, the title is hidden. With no title, no icon and no total power the whole header is hidden.",
         "icon": "Icon",
+        "icon_color": "Colour the icon by state",
         "phases": "Phases",
         "phases_none": "No phases",
         "phase_add": "Add a phase",
@@ -45,10 +51,6 @@
         "compact_chart": "Chart",
         "compact_chart_phases": "The phases' power stacked",
         "compact_chart_total": "The total power",
-        "compact_chart_helper": "Stacked needs a power sensor for every phase, otherwise the total power is shown",
-        "interactions": "Interactions",
-        "tap_action": "Tap",
-        "hold_action": "Long press",
-        "double_tap_action": "Double tap"
+        "compact_chart_helper": "Stacked needs a power sensor for every phase, otherwise the total power is shown"
     }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { configOf, formData, tidyPhase } from "../src/editor";
+import { configOf, formData, tidyPhase, topSchema } from "../src/editor";
 import type { ElectricityMeterCardConfig } from "../src/types";
 
 const config: ElectricityMeterCardConfig = {
@@ -42,6 +42,20 @@ describe("configOf", () => {
         const cleared = configOf({ ...formData(config), title: undefined, total_power: "" }, config.phases);
         expect("title" in cleared).toBe(false);
         expect("power" in cleared).toBe(false);
+    });
+});
+
+describe("the icon", () => {
+    it("shows the card's own, which the configuration leaves out, and a cleared one is kept as none", () => {
+        expect(formData(config)).toMatchObject({ icon: "mdi:transmission-tower", icon_color: true });
+        expect(configOf({ ...formData(config), icon: undefined }, config.phases).icon).toBe("");
+        expect(formData({ ...config, icon: "" }).icon).toBe("");
+    });
+
+    it("offers its colour only while there is one", () => {
+        const names = (icon?: string) => topSchema({ ...config, icon }, (key) => key).map((field) => (field as { name: string }).name);
+        expect(names()).toContain("icon_color");
+        expect(names("")).not.toContain("icon_color");
     });
 });
 

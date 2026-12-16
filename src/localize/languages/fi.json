@@ -4,6 +4,7 @@
         "description": "Sähkömittarin vaiheet. Virta pääsulaketta vasten, jännite sallitulla välillä ja teho, nyt ja viime tunteina.",
         "title": "Sähköverkko",
         "invalid_configuration": "Virheelliset asetukset. Anna yhdestä kolmeen vaihetta, kullekin virta-anturi.",
+        "invalid_icon_color": "Virheellinen icon_color. Sen on oltava true tai false.",
         "removed_options": "Asetuksia {options} ei enää käytetä. Kortin korkeuden antavat osiot-näkymän rivit tai muualla rows.",
         "total": "Yhteensä",
         "window": "{hours} h",
@@ -12,7 +13,11 @@
         "voltage_range": "{hours} h: {min}–{max}",
         "tip_mean": "{value} keskimäärin",
         "tip_range": "vaihteluväli {min}–{max}",
-        "no_data": "Ei lukemaa"
+        "no_reading": "Ei lukemaa",
+        "no_data": "Ei tietoja",
+        "missing_one": "Anturia ei löydy",
+        "missing_other": "{count} anturia ei löydy",
+        "choose_sensor": "Valitse virta-anturi kortin asetuksista"
     },
     "editor": {
         "layout": "Asettelu",
@@ -20,8 +25,9 @@
         "layout_compact": "Tiivis",
         "layout_line": "Rivi",
         "title": "Otsikko",
-        "title_helper": "Tyhjäksi jätettynä otsikkona näytetään Sähköverkko. Jos sisällöksi asetetaan välilyönti, otsikko piilotetaan.",
+        "title_helper": "Tyhjäksi jätettynä otsikkona näytetään {title}. Jos sisällöksi asetetaan välilyönti, otsikko piilotetaan. Ilman otsikkoa, kuvaketta ja kokonaistehoa koko otsikkorivi piilotetaan.",
         "icon": "Kuvake",
+        "icon_color": "Väritä kuvake tilan mukaan",
         "phases": "Vaiheet",
         "phases_none": "Ei vaiheita",
         "phase_add": "Lisää vaihe",
@@ -45,10 +51,6 @@
         "compact_chart": "Kaavio",
         "compact_chart_phases": "Vaiheiden tehot pinottuna",
         "compact_chart_total": "Kokonaisteho",
-        "compact_chart_helper": "Pinottuna vaatii jokaiselle vaiheelle teho-anturin, muuten näytetään kokonaisteho",
-        "interactions": "Toiminnot",
-        "tap_action": "Napautus",
-        "hold_action": "Pitkä painallus",
-        "double_tap_action": "Kaksoisnapautus"
+        "compact_chart_helper": "Pinottuna vaatii jokaiselle vaiheelle teho-anturin, muuten näytetään kokonaisteho"
     }
 }

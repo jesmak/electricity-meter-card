@@ -1,4 +1,3 @@
-import type { ActionConfig } from "./hass";
 import type { Layout } from "./size";
 
 /** One phase of the meter, by its sensors. Only the current is required. */
@@ -9,20 +8,16 @@ export interface PhaseConfig {
     name?: string;
 }
 
-/** Tap, hold and double tap on a part that stands for an entity. */
-export interface ActionsConfig {
-    tap_action?: ActionConfig;
-    hold_action?: ActionConfig;
-    double_tap_action?: ActionConfig;
-}
-
 type CompactChart = "phases" | "total";
 
-export interface ElectricityMeterCardConfig extends ActionsConfig {
+export interface ElectricityMeterCardConfig {
     type: string;
     layout?: Layout;
     title?: string;
+    /** The card's own icon when left out, and none when empty. */
     icon?: string;
+    /** Whether the icon takes the colour of how loaded the meter is. */
+    icon_color?: boolean;
     /** One to three phases. */
     phases: PhaseConfig[];
     /** The meter's total power. With one phase, that phase's power stands in for it. */

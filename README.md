@@ -47,24 +47,22 @@ any meter.
 
 Every option can be set in the card's visual editor, except `rows` and `height`, which are set in YAML.
 
-| Name                | Type    | Description                                                                                       | Default                  |
-| ------------------- | ------- | ------------------------------------------------------------------------------------------------- | ------------------------ |
-| `layout`            | string  | `full`, `compact` or `line`, see [Layouts](#layouts)                                              | `full`                   |
-| `phases`            | list    | One to three phases, each with the options below                                                  | required                 |
-| `title`             | string  | The card's title. A space hides it                                                                | Grid, translated         |
-| `icon`              | string  | The icon beside the title                                                                         | `mdi:transmission-tower` |
-| `power`             | entity  | The meter's total power. With one phase, that phase's power stands in for it                      |                          |
-| `fuse`              | number  | The main fuse per phase, in amperes. The current bars and charts are scaled to it                 | 25                       |
-| `nominal_voltage`   | number  | The grid's nominal voltage. The allowed band is 10 % either side of it                            | 230                      |
-| `hours_to_show`     | number  | How many hours back the charts, the voltage range and the maximums reach                          | 24                       |
-| `show_range`        | boolean | Draws each period's lowest and highest current as a band around its mean, in the full layout      | true                     |
-| `compact_chart`     | string  | The compact layout's chart, `phases` for the phases' power stacked or `total` for the total power | `phases`                 |
-| `tap_action`        | object  | What tapping a phase's numbers or the total does, as for Home Assistant's own cards               | `action: more-info`      |
-| `hold_action`       | object  | What holding them does                                                                            | none                     |
-| `double_tap_action` | object  | What a double tap does                                                                            | none                     |
+| Name              | Type    | Description                                                                                       | Default                  |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------------- | ------------------------ |
+| `layout`          | string  | `full`, `compact` or `line`, see [Layouts](#layouts)                                              | `full`                   |
+| `phases`          | list    | One to three phases, each with the options below                                                  | required                 |
+| `title`           | string  | The card's title. A space hides it. With no title, no icon and no total the whole header goes     | Grid, translated         |
+| `icon`            | string  | The icon before the title, or at the start of the line. An empty one (`""`) is no icon            | `mdi:transmission-tower` |
+| `icon_color`      | boolean | Whether the icon takes the colour of how loaded the meter is, see [Colours](#colours)             | true                     |
+| `power`           | entity  | The meter's total power. With one phase, that phase's power stands in for it                      |                          |
+| `fuse`            | number  | The main fuse per phase, in amperes. The current bars and charts are scaled to it                 | 25                       |
+| `nominal_voltage` | number  | The grid's nominal voltage. The allowed band is 10 % either side of it                            | 230                      |
+| `hours_to_show`   | number  | How many hours back the charts, the voltage range and the maximums reach                          | 24                       |
+| `show_range`      | boolean | Draws each period's lowest and highest current as a band around its mean, in the full layout      | true                     |
+| `compact_chart`   | string  | The compact layout's chart, `phases` for the phases' power stacked or `total` for the total power | `phases`                 |
 
-A tap on a phase's numbers acts on its current sensor, a tap on the total on the total power sensor. A tap on a chart
-shows its popup instead.
+Tapping a phase's numbers or its chip opens its current sensor's details, and tapping the total or the line the total
+power sensor's. A tap on a chart shows its popup instead.
 
 ### Options set in YAML only
 
@@ -100,6 +98,9 @@ The voltage band runs 13 % either side of nominal. The red marks are the allowed
 253 V at 230 V, as EN 50160 allows), the middle mark is nominal, the bar is the window's range and the marker in the
 theme's text colour the voltage now.
 
+A sensor Home Assistant doesn't have has an info button where its reading would be, with its entity ID behind it. In the
+line one button has them all. When none of the sensors is there, the card says only that.
+
 ### Layouts
 
 `layout: full` is the card described above.
@@ -126,10 +127,11 @@ colour of the most loaded phase.
 ### Colours
 
 A phase's current and its bar are green below 60 % of the fuse, amber up to 80 % and red above, and the total's bar the
-same against its maximum. The maximums and their ticks take the same colours by the same rule. The voltage now is
-amber within 2 % of either limit and red outside them. Each phase's chart has a colour of its own. The colours come from
-the theme's success, warning and error colours, and the phases' from `--em-phase-1`, `--em-phase-2` and
-`--em-phase-3`, which a theme can set.
+same against its maximum. The maximums and their ticks take the same colours by the same rule. The icon has the total's
+colour, or without a total the most loaded phase's, unless `icon_color` is off. The voltage now is amber within 2 % of
+either limit and red outside them. Each phase's chart has a colour of its own. The colours come from the theme's
+success, warning and error colours, and the phases' from `--em-phase-1`, `--em-phase-2` and `--em-phase-3`, which a
+theme can set.
 
 The bars and their maximum ticks slide to a new value and fade to a new colour over `--em-slide`, 0.6 seconds, unless
 the viewer's system asks for reduced motion.
@@ -138,7 +140,7 @@ the viewer's system asks for reduced motion.
 
 Up to 48 hours the charts and the maximums use the recorder's 5-minute statistics, so a short peak shows. Beyond that
 they use its hourly statistics. The card fetches them again every 5 to 6 minutes, or every 15 to 16 with hourly ones. A
-sensor the recorder has no statistics for shows its reading now and an empty chart.
+sensor the recorder has no statistics for shows its reading now, and its chart says that there is no data.
 
 ## Sizes
 
@@ -155,7 +157,7 @@ needs with the least charts. In a sections view it then takes the whole rows tha
 | `compact` | 3                                                                             | 3                                         |
 | `line`    | 1                                                                             | 1                                         |
 
-Given more rows, the charts take the room beyond the content, shared equally between the phases in the full layout.
+Given more rows, the charts take the room beyond the content. In the full layout every phase is equally tall.
 
 ## Examples
 
@@ -217,6 +219,9 @@ A card with `height_mode`, `max_height` or `row_step` shows an error that names 
   sections view, or `rows` elsewhere, do the same in whole rows, where a row is 64 pixels less the last one's 8.
 - **`height_mode: max`, `max_height` and `row_step`** have nothing in their place. The card always ends on whole rows.
 
+The icon before the title is now in the colour of how loaded the meter is. `icon_color: false` leaves out the colour,
+and `icon: ""` the icon.
+
 The maximums have an icon in place of the word max, and take the level colours. The hours of the window are inside the
 last chart.
 
@@ -245,7 +250,6 @@ is the file the Marketplace installs and is committed to the repository.
 | `src/editor.ts`                 | The visual editor                                                                  |
 | `src/meter.ts`                  | Readings in the card's units, how loaded a phase is, and the statistics as periods |
 | `src/size.ts`                   | The rows each layout needs, by its phases and sensors                              |
-| `src/actions.ts`                | Tap, hold and double tap                                                           |
 | `src/look.ts`                   | Parts of the look shared with the author's other cards                             |
 | `src/editor-parts.ts`           | Parts of the editor shared with the author's other cards                           |
 | `src/localize/languages/`       | The card's texts, one JSON file per language                                       |

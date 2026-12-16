@@ -52,10 +52,12 @@ function numbersOf(phase: PhaseConfig): number {
     return NAME_CURRENT + (phase.power ? LINE : 0) + PEAK_GAP + LINE + (phase.power ? LINE : 0) - LAST_LINE_TRIM;
 }
 
-/** The full layout's content in pixels with its charts `chart` px high, each phase as tall as its numbers or its voltage and chart. */
-export function fullContent(phases: PhaseConfig[], chart: number, total = true): number {
+/** The full layout's content in pixels, with or without a header and a total's bar, with its charts `chart` px high, each phase as tall as its numbers or its voltage and chart. */
+export function fullContent(phases: PhaseConfig[], chart: number, total = true, header = true): number {
     const each = phases.map((phase) => PART_GAP + PHASE_EDGE + Math.max(numbersOf(phase), (phase.voltage ? VOLTAGE : 0) + chart));
-    return EDGES + HEADER + (total ? PART_GAP + TOTAL : 0) + each.reduce((sum, h) => sum + h, 0);
+    const parts = EDGES + (header ? HEADER : 0) + (total ? PART_GAP + TOTAL : 0) + each.reduce((sum, h) => sum + h, 0);
+    // The first phase is then the card's first part, with no gap before it. A total always has a header.
+    return header ? parts : parts - PART_GAP;
 }
 
 /** The compact layout's content in pixels with its chart `chart` px high. */
@@ -64,9 +66,9 @@ function compactContent(chart: number): number {
 }
 
 /** The least height of a layout's content in pixels, with its charts at their least. */
-export function leastHeight(layout: Layout, phases: PhaseConfig[], total = true): number {
+export function leastHeight(layout: Layout, phases: PhaseConfig[], total = true, header = true): number {
     if (layout === "line") return ROW;
-    return layout === "compact" ? compactContent(CHART_LEAST) : fullContent(phases, CHART_LEAST, total);
+    return layout === "compact" ? compactContent(CHART_LEAST) : fullContent(phases, CHART_LEAST, total, header);
 }
 
 /** The whole rows that hold that many pixels. */
@@ -79,20 +81,20 @@ export function heightOf(rows: number): number {
     return rows * (ROW + ROW_GAP) - ROW_GAP;
 }
 
-/** A layout's least and default rows. Without a total power the full layout has no total's bar. */
-export function rowRange(layout: Layout, phases: PhaseConfig[], total = true): { least: number; preferred: number } {
+/** A layout's least and default rows. Without a total power the full layout has no total's bar, and it may have no header. */
+export function rowRange(layout: Layout, phases: PhaseConfig[], total = true, header = true): { least: number; preferred: number } {
     if (layout === "line") return { least: 1, preferred: 1 };
     if (layout === "compact") {
         const least = rowsFor(compactContent(CHART_LEAST));
         return { least, preferred: least };
     }
-    const least = rowsFor(fullContent(phases, CHART_LEAST, total));
-    return { least, preferred: Math.max(least, rowsFor(fullContent(phases, CHART_DEFAULT, total))) };
+    const least = rowsFor(fullContent(phases, CHART_LEAST, total, header));
+    return { least, preferred: Math.max(least, rowsFor(fullContent(phases, CHART_DEFAULT, total, header))) };
 }
 
 /** The rows the card is drawn at: the rows given, held to the least, or the default. */
-export function rowsOf(layout: Layout, phases: PhaseConfig[], given: number | undefined, total = true): number {
-    const { least, preferred } = rowRange(layout, phases, total);
+export function rowsOf(layout: Layout, phases: PhaseConfig[], given: number | undefined, total = true, header = true): number {
+    const { least, preferred } = rowRange(layout, phases, total, header);
     if (layout === "line") return 1;
     return given === undefined ? preferred : Math.max(least, Math.round(given));
 }

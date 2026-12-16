@@ -21,9 +21,3 @@ export interface HomeAssistant {
     locale?: { language?: string };
     callWS<T>(message: Record<string, unknown>): Promise<T>;
 }
-
-/** A tap, hold or double tap action, which Home Assistant's own handler reads. */
-export interface ActionConfig {
-    action: string;
-    [key: string]: unknown;
-}

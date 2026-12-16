@@ -8,10 +8,8 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
 import "./editor";
-import { GestureDetector, isTappable } from "./actions";
-import type { Gesture } from "./actions";
 import type { HomeAssistant, StatisticRow } from "./hass";
-import { lookHeader, lookLine, lookPlot, lookTip } from "./look";
+import { idsInfo, lookHeader, lookLine, lookMessage, lookPlot, lookTip, nothingToShow, problem } from "./look";
 import { browserLanguage, translate } from "./localize/localize";
 import {
     DEFAULT_FUSE,
@@ -22,6 +20,7 @@ import {
     VOLTAGE_TOLERANCE,
     chartRuns,
     gridStep,
+    iconOf,
     level,
     maxPower,
     peakOf,
@@ -84,6 +83,9 @@ const PLATE_GAP = 6;
 const TIP_GAP = 6;
 const TIP_EDGE = 4;
 
+/** A chart lower than this has no room for a message's icon above its text. */
+const MESSAGE_PX = 52;
+
 const MAX_ICON = "mdi:format-vertical-align-top";
 
 /** A line of the popup, with the dot of a phase's colour in front of it when it is that phase's. */
@@ -109,13 +111,16 @@ export class ElectricityMeterCard extends LitElement {
     @state() private titleFits = true;
     /** Whether the compact chart's legend fits between its scale and its window. */
     @state() private legendFits = true;
+    /** Whether some chart is too low for a message with its icon above the text. */
+    @state() private lowCharts = false;
     private periodsFor = "";
     private fetchedFor = "";
     private fetchedAt = 0;
     private fetching = false;
     private timer?: number;
     private frame?: number;
-    private readonly gestures = new Map<string, GestureDetector>();
+    /** The number formats by language and decimals, and the time format, as a redraw writes dozens of both. */
+    private readonly formats = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
     private readonly resizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => this.measureSoon());
 
     public static getConfigElement(): HTMLElement {
@@ -161,7 +166,11 @@ export class ElectricityMeterCard extends LitElement {
         ) {
             throw new Error(translate(lang, "common.invalid_configuration"));
         }
+        if (config.icon_color != null && typeof config.icon_color !== "boolean")
+            throw new Error(translate(lang, "common.invalid_icon_color"));
         this.config = { ...config, phases: phases.map((phase) => ({ ...phase })) };
+        // YAML reads a title such as 2026 as a number.
+        if (config.title != null) this.config.title = String(config.title);
     }
 
     private get layoutName(): Layout {
@@ -176,7 +185,7 @@ export class ElectricityMeterCard extends LitElement {
     }
 
     private get rows(): number {
-        return rowsOf(this.layoutName, this.config?.phases ?? [], this.givenRows, this.hasTotal);
+        return rowsOf(this.layoutName, this.config?.phases ?? [], this.givenRows, this.hasTotal, this.hasHeader);
     }
 
     /** A `height` in pixels, raised to what the content needs, while the layout tab's rows don't hold the card. The line has none. */
@@ -184,7 +193,7 @@ export class ElectricityMeterCard extends LitElement {
         const height = this.config?.height;
         if (height === undefined || this.layoutName === "line") return undefined;
         if (this.layout === "grid" && typeof this.config?.grid_options?.rows === "number") return undefined;
-        return Math.max(height, leastHeight(this.layoutName, this.config?.phases ?? [], this.hasTotal));
+        return Math.max(height, leastHeight(this.layoutName, this.config?.phases ?? [], this.hasTotal, this.hasHeader));
     }
 
     /** The card's height in pixels: a `height`, or its rows. */
@@ -199,11 +208,12 @@ export class ElectricityMeterCard extends LitElement {
 
     public getGridOptions(): Record<string, unknown> {
         // At 12 columns the card is at least a section's 320 px, the narrowest at which the voltage labels stay on one line.
-        if (this.layoutName === "line") return { columns: 12, min_columns: 12, rows: 1, min_rows: 1, max_rows: 1 };
-        const { least } = rowRange(this.layoutName, this.config?.phases ?? [], this.hasTotal);
+        if (this.layoutName === "line") return { columns: 12, min_columns: 12, max_columns: 12, rows: 1, min_rows: 1, max_rows: 1 };
+        const { least } = rowRange(this.layoutName, this.config?.phases ?? [], this.hasTotal, this.hasHeader);
         // The rows the card is drawn at, so a `rows` in YAML holds in a sections view whose layout tab sets none. A `height`
         // in pixels takes the whole rows it rounds up to.
-        return { columns: 12, min_columns: 12, rows: this.pixels === undefined ? this.rows : rowsFor(this.pixels), min_rows: least };
+        const rows = this.pixels === undefined ? this.rows : rowsFor(this.pixels);
+        return { columns: 12, min_columns: 12, max_columns: 12, rows, min_rows: least };
     }
 
     private get fuse(): number {
@@ -230,6 +240,16 @@ export class ElectricityMeterCard extends LitElement {
     /** Whether there is a total power to show. Without one the card leaves the total out and charts the phases' currents. */
     private get hasTotal(): boolean {
         return hasTotal(this.config?.phases ?? [], this.config?.power);
+    }
+
+    /** The title, the card's own when the option is left out. A title of only spaces is none. */
+    private get shownTitle(): string {
+        return (this.config?.title ?? this.text("common.title")).trim();
+    }
+
+    /** Whether there is anything for the header row: the total, a title or an icon. */
+    private get hasHeader(): boolean {
+        return this.hasTotal || this.shownTitle !== "" || (this.config !== undefined && iconOf(this.config) !== "");
     }
 
     /** Whether the compact chart stacks the phases' power, as `stackedOf` has it. */
@@ -261,7 +281,6 @@ export class ElectricityMeterCard extends LitElement {
         document.removeEventListener("pointerdown", this.tapElsewhere, true);
         this.resizes?.disconnect();
         cancelAnimationFrame(this.frame ?? 0);
-        for (const gestures of this.gestures.values()) gestures.dispose();
     }
 
     protected shouldUpdate(changed: PropertyValues): boolean {
@@ -281,9 +300,12 @@ export class ElectricityMeterCard extends LitElement {
         return `${this.statisticIds}|${this.hours}`;
     }
 
-    /** A sensor's periods, only while they were fetched for the sensors and window set now, so a change never draws old ones. */
+    /**
+     * A sensor's periods, only while they were fetched for the sensors and window set now, so a change never draws old ones.
+     * A sensor that is gone has none, though the recorder still has its history.
+     */
     private series(id: string | undefined): Period[] {
-        return (id && this.periodsFor === this.fetchKey && this.periods.get(id)) || [];
+        return (id && this.hass?.states[id] && this.periodsFor === this.fetchKey && this.periods.get(id)) || [];
     }
 
     protected willUpdate(): void {
@@ -314,6 +336,11 @@ export class ElectricityMeterCard extends LitElement {
         } catch (error) {
             // Without statistics the card still shows the readings now, so it carries on and tries again later.
             console.warn("electricity-meter-card: no statistics", error);
+            // The periods drawn stay when they are the ones asked for, and otherwise the charts say there is nothing.
+            if (this.periodsFor !== key) {
+                this.periodsFor = key;
+                this.periods = new Map();
+            }
         } finally {
             this.fetchedFor = key;
             this.fetchedAt = now;
@@ -336,8 +363,9 @@ export class ElectricityMeterCard extends LitElement {
 
     /**
      * The card's width decides its padding, in the line whether the title fits whole, and in the compact chart whether the
-     * legend fits beside the window, where the phases' chips name the colours anyway. Neither is taken out, so each keeps
-     * its width while measured and the card doesn't switch back and forth.
+     * legend fits beside the window, where the phases' chips name the colours anyway. The title and the legend are hidden
+     * rather than taken out, so each keeps its width while measured and the card doesn't switch back and forth. The lowest
+     * chart's height decides how a message is laid out in them all.
      */
     private measure(): void {
         const card = this.renderRoot.querySelector<HTMLElement>("ha-card");
@@ -347,6 +375,8 @@ export class ElectricityMeterCard extends LitElement {
         const title = card.querySelector<HTMLElement>(".line-title");
         const fits = !title || title.scrollWidth <= title.clientWidth;
         if (fits !== this.titleFits) this.titleFits = fits;
+        const low = [...card.querySelectorAll(".plot")].some((plot) => plot.clientHeight < MESSAGE_PX);
+        if (low !== this.lowCharts) this.lowCharts = low;
         const legend = card.querySelector<HTMLElement>(".key-legend");
         if (legend) {
             const plot = legend.closest<HTMLElement>(".plot")!;
@@ -362,6 +392,12 @@ export class ElectricityMeterCard extends LitElement {
         if (!this.config || !this.hass) return nothing;
         const style = `height: ${this.heightPx}px`;
         const narrow = this.narrow ? "narrow" : "";
+        const trouble = this.trouble();
+        if (trouble) {
+            if (this.layoutName === "line")
+                return html`<ha-card class="line"><div class="look-line look-line-inset">${trouble}</div></ha-card>`;
+            return html`<ha-card class=${narrow} style=${style}>${this.header(false)} ${trouble}</ha-card>`;
+        }
         if (this.layoutName === "line") return this.line();
         const now = Date.now();
         const start = now - this.hours * 3_600_000;
@@ -380,9 +416,61 @@ export class ElectricityMeterCard extends LitElement {
         </ha-card>`;
     }
 
+    /** The sensors whose readings the layout shows, the voltages in the full layout only, and the phases' power where it is drawn or added up. */
+    private get shown(): string[] {
+        const { phases, power } = this.config!;
+        const full = this.layoutName === "full";
+        const powers = full || (this.layoutName === "compact" && this.stacked) || (!power && this.hasTotal);
+        const ids = phases.flatMap((p) => [p.current, full ? p.voltage : undefined, powers ? p.power : undefined]);
+        return [...new Set([...ids, power].filter((id): id is string => Boolean(id)))];
+    }
+
+    /** Those of the sensors Home Assistant doesn't have. */
+    private missing(ids: Array<string | undefined>): string[] {
+        return ids.filter((id): id is string => Boolean(id) && !this.hass!.states[id!]);
+    }
+
+    /** What keeps the card from showing anything: no sensor chosen yet, or none of the chosen ones there. */
+    private trouble(): TemplateResult | undefined {
+        const beside = this.layoutName === "line";
+        const shown = this.shown;
+        if (!shown.length) return problem("setup", this.text("common.choose_sensor"), { beside });
+        const missing = this.missing(shown);
+        return missing.length === shown.length ? problem("missing", this.missingText(missing), { ids: missing, beside }) : undefined;
+    }
+
+    private missingText(ids: string[]): string {
+        return ids.length === 1
+            ? this.text("common.missing_one")
+            : this.format("common.missing_other", { count: this.number(ids.length, 0) });
+    }
+
+    /** What a chart without periods says: its sensors not chosen or not there, or nothing in the recorder. Otherwise nothing. */
+    private chartMessage(ids: Array<string | undefined>, periods: unknown[]): TemplateResult | undefined {
+        if (periods.length) return undefined;
+        const beside = this.lowCharts;
+        if (!ids.some(Boolean)) return problem("setup", this.text("common.choose_sensor"), { beside });
+        const missing = this.missing(ids);
+        if (missing.length) return problem("missing", this.missingText(missing), { ids: missing, beside });
+        // Until the recorder has answered, there is nothing to say yet.
+        if (this.periodsFor !== this.fetchKey) return undefined;
+        return nothingToShow("mdi:chart-line", this.text("common.no_data"), { middle: true, beside });
+    }
+
+    /** An info button with the IDs of those of the sensors that are missing, or nothing. */
+    private missingInfo(ids: Array<string | undefined>): TemplateResult | typeof nothing {
+        const missing = this.missing(ids);
+        return missing.length ? idsInfo(missing) : nothing;
+    }
+
     private popup(): TemplateResult {
         return html`<div class="marker" hidden></div>
             <div class="look-tip" role="tooltip" hidden></div>`;
+    }
+
+    /** The sensors the total comes from. */
+    private get totalSensors(): Array<string | undefined> {
+        return this.totalPower ? [this.totalPower] : this.config!.phases.map((phase) => phase.power);
     }
 
     /** The total power now: the total sensor's, or with none the phases' power added up when every phase has one. */
@@ -397,21 +485,47 @@ export class ElectricityMeterCard extends LitElement {
         }, 0);
     }
 
-    /** The title, its icon in a disc, and the total power at the right, which opens the total power's sensor. */
-    private header(): TemplateResult {
+    /** How loaded the meter is: the total against what the fuse allows, or without a total the most loaded phase. */
+    private overallLevel(): Level | "" {
+        if (this.hasTotal) {
+            const total = this.total();
+            return total === null ? "" : level(total, this.maxKw);
+        }
+        const currents = this.config!.phases.map((phase) => (phase.current ? reading(this.hass!.states[phase.current], "current") : null));
+        const known = currents.filter((current): current is number => current !== null);
+        return known.length ? level(Math.max(...known), this.fuse) : "";
+    }
+
+    /** The card's icon, in the colour of how loaded the meter is unless the user has turned that off, or nothing for an emptied icon. */
+    private disc(): TemplateResult | typeof nothing {
+        const icon = iconOf(this.config!);
+        if (!icon) return nothing;
+        const state = this.config!.icon_color === false ? "" : this.overallLevel();
+        return html`<span class="look-disc" style=${state ? `--look-state: var(--em-${state})` : nothing}
+            ><ha-icon icon=${icon}></ha-icon
+        ></span>`;
+    }
+
+    /**
+     * The title, its icon in a disc, and the total power at the right, which opens the total power's sensor. Nothing when
+     * there is none of them. `readings` is off while a problem keeps the card from showing any.
+     */
+    private header(readings = true): TemplateResult | typeof nothing {
         const total = this.total();
-        const title = (this.config!.title ?? this.text("common.title")).trim();
-        const icon = this.config!.icon || "mdi:transmission-tower";
+        const title = this.shownTitle;
+        const withTotal = readings && this.hasTotal;
+        if (!title && !withTotal && !iconOf(this.config!)) return nothing;
         return html`<div class="look-header">
-            <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>
+            ${this.disc()}
             <span class="look-title" title=${title}>${title}</span>
             ${
-                this.hasTotal
-                    ? this.tappable(
+                withTotal
+                    ? html`${this.missingInfo(this.totalSensors)}${this.opener(
                           this.totalPower,
+                          this.text("common.total"),
                           html`<span class="big">${total === null ? "–" : this.number(total, 2)}<small>kW</small></span>`,
                           "total-now",
-                      )
+                      )}`
                     : nothing
             }
         </div>`;
@@ -461,18 +575,25 @@ export class ElectricityMeterCard extends LitElement {
         const currents = this.series(phase.current);
         const top = Math.max(peakOf(currents)?.max ?? 0, current ?? 0);
         const topLevel = level(top, this.fuse);
-        const powerTop = phase.power ? Math.max(peakOf(this.series(phase.power))?.max ?? 0, power ?? 0) : null;
+        const powerPeak = peakOf(this.series(phase.power))?.max ?? null;
+        const powerTop = powerPeak === null && power === null ? null : Math.max(powerPeak ?? 0, power ?? 0);
         const name = phase.name || `L${index + 1}`;
         const peaks = currents.length || current !== null;
         const numbers = html`<span class="name" title=${name}><span class="name-text">${name}</span></span>
             <span class="current ${current === null ? "" : level(current, this.fuse)}"
                 >${current === null ? "–" : `${this.number(current, 1)} A`}</span
             >
-            ${power === null ? nothing : html`<span class="sub">${this.power(power)}</span>`}
+            ${
+                this.missing([phase.power]).length
+                    ? html`<span class="sub gone">– ${this.missingInfo([phase.power])}</span>`
+                    : phase.power
+                      ? html`<span class="sub">${power === null ? "–" : this.power(power)}</span>`
+                      : nothing
+            }
             ${peaks ? html`<span class="sub peak ${topLevel === "ok" ? "" : topLevel}">${this.maxIcon()}${this.number(top, 1)} A</span>` : nothing}
             ${peaks && powerTop !== null ? html`<span class="sub">${this.maxIcon()}${this.power(powerTop)}</span>` : nothing}`;
         return html`<div class="phase" style="--em-phase: var(--em-phase-${index + 1})">
-            ${this.tappable(phase.current || undefined, numbers, "now")}
+            ${this.opener(phase.current, name, numbers, "now")}
             <div class="vbar">
                 <div class="clip">
                     <div
@@ -486,46 +607,20 @@ export class ElectricityMeterCard extends LitElement {
         </div>`;
     }
 
-    /** A part that stands for an entity, which takes tap, hold and double tap, or the part alone with no entity or no tap. */
-    private tappable(entity: string | undefined, content: TemplateResult, part: string): TemplateResult {
-        if (!entity || !isTappable(this.config!)) return html`<div class=${part}>${content}</div>`;
-        const gestures = this.gesturesFor(entity);
-        return html`<div
-            class="${part} tap"
-            role="button"
-            tabindex="0"
-            @pointerdown=${(event: PointerEvent) => gestures.pointerDown(event)}
-            @pointerup=${() => gestures.pointerUp()}
-            @pointercancel=${() => gestures.pointerUp()}
-            @pointerleave=${() => gestures.pointerUp()}
-            @click=${() => gestures.click()}
-            @keydown=${(event: KeyboardEvent) => (event.key === "Enter" || event.key === " ") && (event.preventDefault(), gestures.click())}
-        >
-            ${content}
+    /**
+     * A part that stands for a sensor, whose details a click opens, or the part alone without a sensor that is there. The
+     * clicks are taken by the whole part, so a tooltip in it takes none away. The button in it is for the keyboard, whose
+     * click ends up here too.
+     */
+    private opener(entity: string | undefined, label: string, content: TemplateResult, part: string): TemplateResult {
+        if (!entity || !this.hass!.states[entity]) return html`<div class=${part}>${content}</div>`;
+        return html`<div class="${part} tap" @click=${() => this.open(entity)}>
+            <button class="cover" type="button" aria-label=${label}></button>${content}
         </div>`;
     }
 
-    private gesturesFor(entity: string): GestureDetector {
-        let detector = this.gestures.get(entity);
-        if (!detector) {
-            detector = new GestureDetector(
-                () => this.config,
-                (gesture) => this.act(entity, gesture),
-            );
-            this.gestures.set(entity, detector);
-        }
-        return detector;
-    }
-
-    private act(entity: string, gesture: Gesture): void {
-        const { tap_action, hold_action, double_tap_action } = this.config ?? {};
-        this.dispatchEvent(
-            new CustomEvent("hass-action", {
-                detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
-                bubbles: true,
-                composed: true,
-            }),
-        );
+    private open(entityId: string): void {
+        this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
     }
 
     /** The hours inside a chart along its bottom: the window's start, its quarters and now. */
@@ -573,6 +668,8 @@ export class ElectricityMeterCard extends LitElement {
             },
         };
         const on = this.plotEvents(chart, start, span);
+        const message = this.chartMessage([phase.current], currents);
+        if (message) return html`<div class="look-plot plot empty">${message}</div>`;
         return html`<div
             class="look-plot plot"
             @pointermove=${on.move}
@@ -670,6 +767,8 @@ export class ElectricityMeterCard extends LitElement {
             };
         }
         const on = this.plotEvents(chart, start, span);
+        const message = this.chartMessage(this.stacked ? phases.map((phase) => phase.power) : [this.totalPower], chart.periods);
+        if (message) return html`<div class="look-plot plot compact-plot empty">${message}</div>`;
         return html`<div
             class="look-plot plot compact-plot"
             @pointermove=${on.move}
@@ -719,10 +818,10 @@ export class ElectricityMeterCard extends LitElement {
                 <span class="name" title=${phase.name || `L${index + 1}`}
                     ><span class="name-text">${phase.name || `L${index + 1}`}</span></span
                 >
-                <span class="current">${current === null ? "–" : `${this.number(current, 1)} A`}</span>
+                <span class="current">${current === null ? "–" : `${this.number(current, 1)} A`}${this.missingInfo([phase.current])}</span>
             </div>`;
         return html`<div class="chip-slot" style="--em-phase: var(--em-phase-${index + 1})">
-            ${this.tappable(phase.current || undefined, content, "chip")}
+            ${this.opener(phase.current, phase.name || `L${index + 1}`, content, "chip")}
         </div>`;
     }
 
@@ -733,19 +832,9 @@ export class ElectricityMeterCard extends LitElement {
      */
     private line(): TemplateResult {
         const total = this.total();
-        const title = (this.config!.title ?? this.text("common.title")).trim();
-        const icon = this.config!.icon || "mdi:transmission-tower";
+        const title = this.shownTitle;
         const states = this.hass!.states;
         const currents = this.config!.phases.map((phase) => (phase.current ? reading(states[phase.current], "current") : null));
-        const known = currents.filter((current): current is number => current !== null);
-        const worst = known.length ? Math.max(...known) : null;
-        const lv: Level | "" = this.hasTotal
-            ? total === null
-                ? ""
-                : level(total, this.maxKw)
-            : worst === null
-              ? ""
-              : level(worst, this.fuse);
         const bars = this.config!.phases.map((phase, k) => {
             const current = currents[k] ?? null;
             const history = this.series(phase.current);
@@ -763,12 +852,10 @@ export class ElectricityMeterCard extends LitElement {
             ? html`<span class="look-line-main">${total === null ? "–" : this.number(total, 2)}<small>kW</small></span>
                   <span class="line-title ${this.titleFits ? "" : "cut"}" title=${title}>${title}</span>`
             : html`<span class="look-line-main line-name" title=${title}>${title}</span>`;
-        const content = html`<span class="look-disc" style=${lv ? `--look-state: var(--em-${lv})` : ""}
-                ><ha-icon icon=${icon}></ha-icon
-            ></span>
-            ${main}
-            <span class="lbars">${bars}</span>`;
-        return html`<ha-card class="look-line line">${this.tappable(this.totalPower, content, "line-tap")}</ha-card>`;
+        const content = html`${this.disc()} ${main} ${this.missingInfo(this.shown)} <span class="lbars">${bars}</span>`;
+        return html`<ha-card class="look-line line"
+            >${this.opener(this.totalPower, this.text("common.total"), content, "line-tap")}</ha-card
+        >`;
     }
 
     /**
@@ -814,6 +901,11 @@ export class ElectricityMeterCard extends LitElement {
             ],
         };
         const on = this.plotEvents(chart, start, span);
+        const message = this.chartMessage(
+            phases.map((phase) => phase.current),
+            chart.periods,
+        );
+        if (message) return html`<div class="look-plot plot compact-plot empty">${message}</div>`;
         return html`<div
             class="look-plot plot compact-plot"
             @pointermove=${on.move}
@@ -842,17 +934,22 @@ export class ElectricityMeterCard extends LitElement {
     }
 
     private voltage(entity: string): TemplateResult {
+        const missing = this.missing([entity]);
         const now = reading(this.hass!.states[entity], "voltage");
         const range = rangeOf(this.series(entity), now);
         const low = this.nominal * (1 - VOLTAGE_SCALE);
         const high = this.nominal * (1 + VOLTAGE_SCALE);
         const at = (volts: number) => share(volts, low, high) * 100;
         const voltLevel: Level | "" = now === null ? "" : voltageLevel(now, this.nominal);
+        const said =
+            now === null ? this.text("common.no_reading") : this.format("common.voltage_now", { voltage: `${this.number(now, 0)} V` });
         return html`<div class="volts">
             <div class="vlabels">
-                <span class=${voltLevel === "ok" ? "" : voltLevel}>
-                    ${now === null ? this.text("common.no_data") : this.format("common.voltage_now", { voltage: `${this.number(now, 0)} V` })}
-                </span>
+                ${
+                    missing.length
+                        ? html`<span class="gone">${this.missingText(missing)}${idsInfo(missing)}</span>`
+                        : html`<span class=${voltLevel === "ok" ? "" : voltLevel}>${said}</span>`
+                }
                 ${
                     range
                         ? html`<span
@@ -967,7 +1064,13 @@ export class ElectricityMeterCard extends LitElement {
     }
 
     private number(value: number, digits: number): string {
-        return new Intl.NumberFormat(this.language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+        const key = `${this.language} ${digits}`;
+        let format = this.formats.get(key) as Intl.NumberFormat | undefined;
+        if (!format) {
+            format = new Intl.NumberFormat(this.language, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+            this.formats.set(key, format);
+        }
+        return format.format(value);
     }
 
     /** Power in watts below a kilowatt, in kilowatts from one up. */
@@ -976,7 +1079,13 @@ export class ElectricityMeterCard extends LitElement {
     }
 
     private time(at: number): string {
-        return new Intl.DateTimeFormat(this.language, { hour: "2-digit", minute: "2-digit" }).format(at);
+        const key = `${this.language} time`;
+        let format = this.formats.get(key) as Intl.DateTimeFormat | undefined;
+        if (!format) {
+            format = new Intl.DateTimeFormat(this.language, { hour: "2-digit", minute: "2-digit" });
+            this.formats.set(key, format);
+        }
+        return format.format(at);
     }
 
     static get styles(): CSSResultGroup {
@@ -985,6 +1094,7 @@ export class ElectricityMeterCard extends LitElement {
             lookPlot,
             lookTip,
             lookLine,
+            lookMessage,
             css`
                 :host {
                     display: block;
@@ -1020,10 +1130,23 @@ export class ElectricityMeterCard extends LitElement {
                     color: var(--secondary-text-color);
                 }
                 .tap {
+                    position: relative;
+                    isolation: isolate;
                     cursor: pointer;
                     border-radius: 8px;
                 }
-                .tap:focus-visible {
+                /* The keyboard's button under a part that opens its sensor, so the part's tooltips and info button get the mouse. */
+                .cover {
+                    position: absolute;
+                    z-index: -1;
+                    inset: 0;
+                    padding: 0;
+                    border: 0;
+                    border-radius: inherit;
+                    background: none;
+                    cursor: inherit;
+                }
+                .cover:focus-visible {
                     outline: 2px solid var(--primary-color);
                     outline-offset: 1px;
                 }
@@ -1154,9 +1277,9 @@ export class ElectricityMeterCard extends LitElement {
                 }
 
                 /* A phase: its numbers at the left, ending level with its chart's bottom, its bar beside the chart, and its
-                   voltage over the chart. The phases share the room the card's rows leave equally, which goes to the charts. */
+                   voltage over the chart. The phases are equally tall, and what their numbers and voltages leave goes to the charts. */
                 .phase {
-                    flex: 1 0 auto;
+                    flex: 1 0 0;
                     display: grid;
                     grid-template-columns: 70px 20px minmax(0, 1fr);
                     grid-template-rows: auto minmax(${CHART_LEAST}px, 1fr);
@@ -1223,6 +1346,16 @@ export class ElectricityMeterCard extends LitElement {
                 }
                 .now .sub.peak {
                     margin-top: 6px;
+                }
+                /* The button is taller than the line, which keeps its height. */
+                .gone {
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                    height: 15px;
+                }
+                .now .gone {
+                    height: 16px;
                 }
                 .now .sub.warn {
                     color: var(--em-warn);
@@ -1291,6 +1424,9 @@ export class ElectricityMeterCard extends LitElement {
                     min-height: ${CHART_LEAST}px;
                     cursor: crosshair;
                     touch-action: pan-y;
+                }
+                .plot.empty {
+                    cursor: default;
                 }
                 .plot svg {
                     position: absolute;
