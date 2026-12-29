@@ -31,8 +31,8 @@ any meter.
 
 ### With the Marketplace
 
-1. Open Settings › Marketplace, choose Add from link and paste `https://github.com/jesmak/electricity-meter-card`
-2. Open Electricity meter card in the Marketplace and choose Install
+1. Open Settings › Marketplace and search for Electricity meter card
+2. Open it and choose Install
 3. Refresh your browser
 
 ### Manual
@@ -276,6 +276,6 @@ MIT, see [LICENSE](LICENSE).
 [release-date-shield]: https://img.shields.io/github/release-date/jesmak/electricity-meter-card?style=for-the-badge
 [releases]: https://github.com/jesmak/electricity-meter-card/releases
 [downloads-shield]: https://img.shields.io/github/downloads/jesmak/electricity-meter-card/total.svg?style=for-the-badge
-[marketplace-shield]: https://img.shields.io/badge/Marketplace-Custom-orange.svg?style=for-the-badge
+[marketplace-shield]: https://img.shields.io/badge/Marketplace-Default-green.svg?style=for-the-badge
 [marketplace]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=jesmak&repository=electricity-meter-card&category=plugin
 [license-shield]: https://img.shields.io/github/license/jesmak/electricity-meter-card.svg?style=for-the-badge
